@@ -1,0 +1,17 @@
+# ============================================================
+# 本地配置模板 —— 复制本文件为 application-local.yml 后填写
+# application-local.yml 已被 .gitignore 忽略，不会提交到 Git
+# ============================================================
+
+spring:
+  datasource:
+    # 改成你本机 MySQL 的账号密码
+    username: root
+    password: 你的MySQL密码
+
+# 大模型 API 密钥（只影响 3 个 AI 按钮；不填则基础功能照常可用）
+ai:
+  api-key: 你的大模型密钥
+  # 下面三项一般不用改，除非你换成其他兼容 OpenAI 协议的服务
+  # base-url: https://api.deepseek.com
+  # model: deepseek-chat

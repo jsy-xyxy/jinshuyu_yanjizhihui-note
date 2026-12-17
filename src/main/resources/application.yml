@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: yanji-zhihui
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/yanji_zhihui?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    # 账号密码在本地 application-local.yml 覆盖（不提交 Git）
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:root}
+  mvc:
+    view:
+      prefix: /
+      suffix: .html
+  # 激活本地配置：本地新建 application-local.yml 存放密钥，该文件已在 .gitignore 中忽略
+  profiles:
+    active: local
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.yanji.zhihui.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+# ===== 大模型 API 配置 =====
+# 密钥严禁写在本文件并提交 Git！
+# 本地新建 src/main/resources/application-local.yml，内容示例：
+#   ai:
+#     api-key: 你的真实密钥
+#     base-url: https://api.deepseek.com
+#     model: deepseek-chat
+ai:
+  api-key: ${AI_API_KEY:}
+  base-url: https://api.deepseek.com
+  model: deepseek-chat
+
+logging:
+  level:
+    com.yanji.zhihui: debug

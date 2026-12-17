@@ -1,0 +1,16 @@
+# ===== 编译缓存 / 构建产物（提交压缩包前必须删除）=====
+target/
+.idea/
+*.iml
+node_modules/
+dist/
+
+# ===== 本地密钥配置：严禁提交到 Git 仓库 =====
+# 本地开发时把 AI 密钥写在 application-local.yml，该文件被忽略
+src/main/resources/application-local.yml
+application-local.yml
+
+# ===== 日志与系统文件 =====
+*.log
+.DS_Store
+Thumbs.db

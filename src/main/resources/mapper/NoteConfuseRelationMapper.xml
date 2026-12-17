@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yanji.zhihui.mapper.NoteConfuseRelationMapper">
+
+    <insert id="insert" parameterType="com.yanji.zhihui.entity.NoteConfuseRelation"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO note_confuse_relation(note_id_a, note_id_b)
+        VALUES (#{noteIdA}, #{noteIdB})
+    </insert>
+
+    <!-- 解除绑定：双向匹配，删除该关系 -->
+    <delete id="deleteByNoteIds">
+        DELETE FROM note_confuse_relation
+        WHERE (note_id_a = #{noteIdA} AND note_id_b = #{noteIdB})
+           OR (note_id_a = #{noteIdB} AND note_id_b = #{noteIdA})
+    </delete>
+
+    <!-- 查询是否已绑定（双向） -->
+    <select id="countRelation" resultType="int">
+        SELECT COUNT(*) FROM note_confuse_relation
+        WHERE (note_id_a = #{noteIdA} AND note_id_b = #{noteIdB})
+           OR (note_id_a = #{noteIdB} AND note_id_b = #{noteIdA})
+    </select>
+
+    <!-- 查询某笔记的全部混淆关联，联表带出另一条笔记的摘要与考点 -->
+    <select id="findByNoteId" parameterType="long"
+            resultType="com.yanji.zhihui.entity.NoteConfuseRelation">
+        SELECT
+            r.id, r.note_id_a, r.note_id_b, r.create_time,
+            CASE WHEN r.note_id_a = #{noteId} THEN r.note_id_b ELSE r.note_id_a END AS confused_note_id,
+            other.original_text AS confused_note_text,
+            other.ai_core_point AS confused_core_point
+        FROM note_confuse_relation r
+        LEFT JOIN kaoyan_note other
+            ON other.id = CASE WHEN r.note_id_a = #{noteId} THEN r.note_id_b ELSE r.note_id_a END
+        WHERE r.note_id_a = #{noteId} OR r.note_id_b = #{noteId}
+        ORDER BY r.create_time DESC
+    </select>
+
+</mapper>

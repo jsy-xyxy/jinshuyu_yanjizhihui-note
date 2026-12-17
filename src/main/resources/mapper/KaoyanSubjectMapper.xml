@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yanji.zhihui.mapper.KaoyanSubjectMapper">
+
+    <insert id="insert" parameterType="com.yanji.zhihui.entity.KaoyanSubject"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO kaoyan_subject(subject_name, description, sort_no)
+        VALUES (#{subjectName}, #{description}, #{sortNo})
+    </insert>
+
+    <update id="updateById" parameterType="com.yanji.zhihui.entity.KaoyanSubject">
+        UPDATE kaoyan_subject
+        SET subject_name = #{subjectName},
+            description = #{description},
+            sort_no = #{sortNo}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM kaoyan_subject WHERE id = #{id}
+    </delete>
+
+    <select id="findById" parameterType="long" resultType="com.yanji.zhihui.entity.KaoyanSubject">
+        SELECT id, subject_name, description, sort_no, create_time, update_time
+        FROM kaoyan_subject WHERE id = #{id}
+    </select>
+
+    <select id="findAll" resultType="com.yanji.zhihui.entity.KaoyanSubject">
+        SELECT id, subject_name, description, sort_no, create_time, update_time
+        FROM kaoyan_subject ORDER BY sort_no ASC, id ASC
+    </select>
+
+    <select id="countNotesBySubjectId" parameterType="long" resultType="int">
+        SELECT COUNT(*) FROM kaoyan_note WHERE subject_id = #{subjectId}
+    </select>
+
+</mapper>

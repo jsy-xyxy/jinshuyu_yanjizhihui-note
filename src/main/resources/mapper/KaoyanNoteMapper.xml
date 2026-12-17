@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yanji.zhihui.mapper.KaoyanNoteMapper">
+
+    <!-- 笔记联表结果映射：带出科目名与标签名 -->
+    <resultMap id="NoteWithName" type="com.yanji.zhihui.entity.KaoyanNote">
+        <id property="id" column="id"/>
+        <result property="subjectId" column="subject_id"/>
+        <result property="tagIds" column="tag_ids"/>
+        <result property="originalText" column="original_text"/>
+        <result property="sourceInfo" column="source_info"/>
+        <result property="aiCorePoint" column="ai_core_point"/>
+        <result property="aiExamType" column="ai_exam_type"/>
+        <result property="aiReviewLevel" column="ai_review_level"/>
+        <result property="aiMistakeTip" column="ai_mistake_tip"/>
+        <result property="aiConfuseHint" column="ai_confuse_hint"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="subjectName" column="subject_name"/>
+        <result property="tagNames" column="tag_names"/>
+    </resultMap>
+
+    <!-- 公共查询列：LEFT JOIN 科目表，并用 GROUP_CONCAT 聚合标签名 -->
+    <sql id="noteColumns">
+        n.id, n.subject_id, n.tag_ids, n.original_text, n.source_info,
+        n.ai_core_point, n.ai_exam_type, n.ai_review_level,
+        n.ai_mistake_tip, n.ai_confuse_hint, n.create_time, n.update_time,
+        s.subject_name,
+        (SELECT GROUP_CONCAT(t.tag_name ORDER BY t.id SEPARATOR ',')
+         FROM note_tag t
+         WHERE FIND_IN_SET(t.id, n.tag_ids)) AS tag_names
+    </sql>
+
+    <insert id="insert" parameterType="com.yanji.zhihui.entity.KaoyanNote"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO kaoyan_note(subject_id, tag_ids, original_text, source_info)
+        VALUES (#{subjectId}, #{tagIds}, #{originalText}, #{sourceInfo})
+    </insert>
+
+    <update id="updateById" parameterType="com.yanji.zhihui.entity.KaoyanNote">
+        UPDATE kaoyan_note
+        SET subject_id = #{subjectId},
+            tag_ids = #{tagIds},
+            original_text = #{originalText},
+            source_info = #{sourceInfo}
+        WHERE id = #{id}
+    </update>
+
+    <!-- AI 按钮回填：只更新 ai_* 字段，避免覆盖用户人工修改过的其他字段 -->
+    <update id="updateAiFields" parameterType="com.yanji.zhihui.entity.KaoyanNote">
+        UPDATE kaoyan_note
+        <set>
+            <if test="aiCorePoint != null">ai_core_point = #{aiCorePoint},</if>
+            <if test="aiExamType != null">ai_exam_type = #{aiExamType},</if>
+            <if test="aiReviewLevel != null">ai_review_level = #{aiReviewLevel},</if>
+            <if test="aiMistakeTip != null">ai_mistake_tip = #{aiMistakeTip},</if>
+            <if test="aiConfuseHint != null">ai_confuse_hint = #{aiConfuseHint},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM kaoyan_note WHERE id = #{id}
+    </delete>
+
+    <select id="findById" parameterType="long" resultMap="NoteWithName">
+        SELECT <include refid="noteColumns"/>
+        FROM kaoyan_note n
+        LEFT JOIN kaoyan_subject s ON n.subject_id = s.id
+        WHERE n.id = #{id}
+    </select>
+
+    <!-- 多条件筛选：科目 + 标签 + 关键词，组合灵活 -->
+    <select id="findByCondition" parameterType="map" resultMap="NoteWithName">
+        SELECT <include refid="noteColumns"/>
+        FROM kaoyan_note n
+        LEFT JOIN kaoyan_subject s ON n.subject_id = s.id
+        <where>
+            <if test="p.subjectId != null and p.subjectId != ''">
+                AND n.subject_id = #{p.subjectId}
+            </if>
+            <if test="p.tagId != null and p.tagId != ''">
+                AND FIND_IN_SET(#{p.tagId}, n.tag_ids)
+            </if>
+            <if test="p.keyword != null and p.keyword != ''">
+                AND (n.original_text LIKE CONCAT('%', #{p.keyword}, '%')
+                     OR n.source_info LIKE CONCAT('%', #{p.keyword}, '%')
+                     OR n.ai_core_point LIKE CONCAT('%', #{p.keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY n.create_time DESC, n.id DESC
+    </select>
+
+    <!-- 混淆绑定候选检索：关键词搜索库内笔记，并排除当前笔记自身 -->
+    <select id="searchForConfuse" resultMap="NoteWithName">
+        SELECT <include refid="noteColumns"/>
+        FROM kaoyan_note n
+        LEFT JOIN kaoyan_subject s ON n.subject_id = s.id
+        WHERE n.id != #{excludeId}
+        <if test="keyword != null and keyword != ''">
+            AND (n.original_text LIKE CONCAT('%', #{keyword}, '%')
+                 OR n.ai_core_point LIKE CONCAT('%', #{keyword}, '%')
+                 OR s.subject_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY n.id DESC
+        LIMIT 30
+    </select>
+
+</mapper>
