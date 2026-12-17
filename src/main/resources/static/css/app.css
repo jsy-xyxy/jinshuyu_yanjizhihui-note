@@ -327,6 +327,55 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 .login-box .btn-primary { width: 100%; margin-top: 8px; }
 .login-box .err { text-align: center; margin-bottom: 10px; }
 
+/* ---------- 创新点：今日待复习 ---------- */
+.review-card { padding: 18px 22px; margin-bottom: 18px; }
+.review-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px; margin-bottom: 12px;
+}
+.review-head h2 { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+.review-count {
+  font-size: 13px; color: var(--primary); background: var(--primary-soft);
+  padding: 3px 10px; border-radius: 12px; white-space: nowrap;
+}
+.review-empty { padding: 18px 0; color: var(--text-faint); font-size: 13px; }
+.due-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 11px 0; border-top: 1px solid var(--border);
+}
+.due-main { flex: 1; min-width: 0; }
+.due-title { font-weight: 500; color: var(--text); }
+.due-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; font-size: 12px; }
+.due-subject { color: var(--text-sub); }
+.level-tag {
+  display: inline-block; padding: 1px 8px; border-radius: 4px;
+  font-size: 12px; border: 1px solid var(--border-strong); color: var(--text-sub);
+}
+.level-tag.lv-must { color: var(--danger); border-color: #e6bcbc; background: var(--danger-soft); }
+.level-tag.lv-fam  { color: var(--warn); border-color: #e6d3a8; background: #fdf8ec; }
+.level-tag.lv-know { color: var(--text-sub); }
+.mastery-tag { color: var(--text-sub); }
+.mastery-tag.ms-done  { color: var(--success); }
+.mastery-tag.ms-doing { color: var(--warn); }
+.mastery-tag.ms-new   { color: var(--text-faint); }
+.mastery-choices { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+
+/* ---------- 创新点：幻觉对照 + 关系图谱 ---------- */
+.diff-box {
+  margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--warn);
+  background: #fdf8ec; border-radius: 4px; font-size: 13px;
+}
+.diff-box .orig { color: var(--text-sub); }
+.diff-box .arrow { color: var(--warn); margin: 0 6px; }
+.corrected-badge {
+  display: inline-block; margin-left: 8px; padding: 1px 7px;
+  border-radius: 4px; font-size: 11px; color: var(--warn);
+  border: 1px solid #e6d3a8; background: #fdf8ec; font-weight: 400;
+}
+.graph-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: #fafbfc; padding: 8px; }
+.graph-wrap svg { width: 100%; height: auto; display: block; }
+.graph-empty { padding: 20px; text-align: center; color: var(--text-faint); font-size: 13px; }
+
 /* ---------- 通用 ---------- */
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mt-0 { margin-top: 0; } .mt-16 { margin-top: 16px; } .mb-0 { margin-bottom: 0; }

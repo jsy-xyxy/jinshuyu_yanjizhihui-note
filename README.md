@@ -48,6 +48,15 @@
 3. 针对易混淆概念痛点，AI 只输出**混淆方向提示**，由**人工确认**建立笔记关联，兼顾亮点与数据准确性；
 4. 全部 AI 输出持久化存入 MySQL，并支持人工编辑校正；智能功能深度嵌入笔记流程，不是摆设聊天窗口。
 
+### 2.4 进阶创新点（本轮新增，紧扣加分项）
+
+> 以下四项均**复用已有 AI 结果或业务数据**，不新增数据表、不批量调用大模型、不设独立聊天窗口，严格符合轨道 B 约束。
+
+1. **AI 优先级驱动的复习闭环**：AI 生成的「复习优先级」不再是一次性展示，而是驱动真实复习计划——必背每天、熟悉隔天、了解每周。工作台首页直达「今日待复习」，用户复习后填写掌握度（未掌握/巩固中/已掌握），系统按「基础间隔 × 掌握度系数」自动推算下次复习时间。这让 AI 结论真正作用于日常复习行为，是「智能深度嵌入业务」最直接的证据。
+2. **幻觉治理可视化**：AI 生成时同时保存 `ai_*_orig` 原始快照与 current 值；人工编辑只改 current、保留快照。详情页对改动字段显示「已人工校正」标记与「AI 原判 → 当前值」对照。把「处理大模型幻觉」的工程意识做成**看得见、可核验**的界面证据，答辩重点加分。
+3. **混淆关系图谱**：详情页把人工绑定的混淆关系渲染成 SVG 关系网（当前笔记为中心、混淆笔记为卫星节点），节点可点击跳转对比。纯前端渲染已有关系数据，属于业务数据可视化而非装饰。
+4. **Anki 风格复习卡片导出**：一键将当前笔记导出为制表符分隔的卡片文本（正面=考点、背面=原文+陷阱、附标签），可直接导入 Anki 等记忆软件，贴合考研背诵场景。
+
 **已明确舍弃的第三梯队选做内容**：自测题目生成、语义检索（不做，控制开发难度）。
 
 ---
@@ -140,26 +149,34 @@ flowchart TB
 | `admin` | 管理员账号 | username、password |
 | `kaoyan_subject` | 考研科目 | subject_name、sort_no |
 | `note_tag` | 复习标签 | tag_name、tag_color |
-| `kaoyan_note` | 笔记核心 | subject_id、tag_ids、original_text、source_info、5 个 `ai_*` 字段 |
+| `kaoyan_note` | 笔记核心 | subject_id、tag_ids、original_text、source_info、5 个 `ai_*` 字段、4 个 `ai_*_orig` 快照、4 个复习字段 |
 | `note_confuse_relation` | 混淆关联 | note_id_a、note_id_b（唯一索引防重复） |
 
 **设计说明**：
 
 - 笔记与标签是多对多关系，但为遵守「共 5 张表」约束，采用 `tag_ids`（逗号分隔）存储，查询用 `FIND_IN_SET`，用 `GROUP_CONCAT` 聚合展示标签名。这是本系统在表数量硬约束下的取舍。
 - `ai_core_point / ai_exam_type / ai_review_level / ai_mistake_tip / ai_confuse_hint` 五个字段全部落库，且允许人工 UPDATE，解决「AI 输出只显示不落库」和「模型幻觉无法修正」两个扣分点。
+- **幻觉治理**：`ai_core_point_orig / ai_exam_type_orig / ai_review_level_orig / ai_mistake_tip_orig` 保存 AI 原始输出快照，人工编辑只改 current 值；后端 `fillCorrectionFlags` 比对两者生成校正标记，前端展示对照。
+- **复习闭环**：`mastery_status`（掌握度）、`last_review_time`、`next_review_time`、`review_count` 四个字段支持由 AI 优先级驱动的复习排期，全部加在 `kaoyan_note` 表内，**未新增第 6 张表**。
 
 ### 4.2 核心代码片段
 
 **（1）AI 调用大模型并落库**（`KaoyanNoteServiceImpl.analyzeNote`）：
 
 ```java
-String result = aiClient.chat(systemPrompt, userPrompt);   // 调用大模型
-for (String line : AiClient.splitLines(result)) {           // 按行解析三项结果
-    if (line.startsWith("考点：")) note.setAiCorePoint(...);
-    else if (line.startsWith("题型：")) note.setAiExamType(...);
-    else if (line.startsWith("优先级：")) note.setAiReviewLevel(...);
+String result = aiClient.chat(systemPrompt, userPrompt);   // 调用大模型（当前单条笔记）
+for (String raw : AiClient.splitLines(result)) {           // 宽松解析：兼容全/半角冒号、序号、markdown
+    String line = stripDecoration(raw);
+    String[] kv = splitKeyValue(line);
+    if (kv[0].contains("考点")) corePoint = kv[1];
+    else if (kv[0].contains("题型")) examType = normalizeExamType(kv[1]);
+    else if (kv[0].contains("优先级")) reviewLevel = normalizeReviewLevel(kv[1]);
 }
-mapper.updateAiFields(note);   // AI 结果立即落库
+mapper.updateAiGenerated(note);   // current 与 orig 快照同时落库（幻觉对照基准）
+if (gotLevel) {                    // 复习闭环：由优先级自动排下次复习
+    note.setNextReviewTime(calcNextReview(reviewLevel, masteryStatus));
+    mapper.updateReviewSchedule(note);
+}
 ```
 
 要点：只传入**当前笔记**的原文与来源；system prompt 规定严格三行格式，便于稳定解析；结果落库而非只在前端展示。

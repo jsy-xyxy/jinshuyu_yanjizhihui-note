@@ -14,8 +14,11 @@ public interface KaoyanNoteMapper {
 
     int updateById(KaoyanNote note);
 
-    /** 局部更新：用于 AI 按钮只回写 ai_* 字段，不覆盖人工修改 */
+    /** 局部更新：用于人工编辑只回写 current 字段，保留 orig 快照 */
     int updateAiFields(KaoyanNote note);
+
+    /** AI 生成回填：current 与 orig 快照同时写成本次生成值 */
+    int updateAiGenerated(KaoyanNote note);
 
     int deleteById(Long id);
 
@@ -30,4 +33,13 @@ public interface KaoyanNoteMapper {
     /** 按标签ID检索笔记（用于混淆关系绑定的候选搜索） */
     List<KaoyanNote> searchForConfuse(@Param("keyword") String keyword,
                                       @Param("excludeId") Long excludeId);
+
+    /** 今日待复习：next_review_time 已到期或为空但已有优先级的笔记，按优先级+到期时间排序 */
+    List<KaoyanNote> findDueNotes();
+
+    /** 复习反馈：回写掌握度、上次复习时间、下次复习时间、复习次数+1 */
+    int updateReview(KaoyanNote note);
+
+    /** 初始化/重排复习计划：AI 解析出优先级后设置下次复习时间 */
+    int updateReviewSchedule(KaoyanNote note);
 }

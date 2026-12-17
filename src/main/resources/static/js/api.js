@@ -79,6 +79,15 @@ const Api = {
   aiMistakeTip(id) { return this.post('/api/business/note/ai/mistakeTip?id=' + id); },
   aiConfuseHint(id){ return this.post('/api/business/note/ai/confuseHint?id=' + id); },
 
+  /* 复习闭环：由 AI 优先级驱动的排期 */
+  dueNotes()       { return this.get('/api/business/note/review/due'); },
+  noteMarkReviewed(id, mastery) {
+    const q = new URLSearchParams();
+    q.set('id', id);
+    if (mastery) q.set('mastery', mastery);
+    return this.post('/api/business/note/review/mark?' + q.toString());
+  },
+
   relationList(noteId) { return this.get('/api/business/relation/list?noteId=' + noteId); },
   relationBind(a, b)   { return this.post('/api/business/relation/bind?noteIdA=' + a + '&noteIdB=' + b); },
   relationUnbind(a, b) { return this.post('/api/business/relation/unbind?noteIdA=' + a + '&noteIdB=' + b); }

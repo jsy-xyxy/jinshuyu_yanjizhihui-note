@@ -15,7 +15,8 @@
         <h1>笔记详情</h1>
         <div class="sub"><a href="/index.html">返回工作台</a></div>
       </div>
-      <div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-secondary" id="exportBtn">导出复习卡片</button>
         <button class="btn btn-secondary" id="editBtn">编辑笔记</button>
         <button class="btn btn-danger" id="deleteBtn">删除</button>
       </div>
@@ -29,6 +30,7 @@
         <div class="k">复习标签</div><div class="v" id="dTags">—</div>
         <div class="k">资料来源</div><div class="v" id="dSource">—</div>
         <div class="k">录入时间</div><div class="v" id="dTime">—</div>
+        <div class="k">复习进度</div><div class="v" id="dReview">—</div>
       </div>
       <div style="margin-top:16px" class="original-text" id="dOriginal"></div>
     </div>
@@ -41,20 +43,24 @@
       </div>
       <div class="ai-grid">
         <div class="ai-block">
-          <div class="label">核心考点</div>
+          <div class="label">核心考点 <span id="coreBadge"></span></div>
           <div class="value" id="aCore"></div>
+          <div id="coreDiff"></div>
         </div>
         <div class="ai-block">
-          <div class="label">预判题型</div>
+          <div class="label">预判题型 <span id="typeBadge"></span></div>
           <div class="value" id="aType"></div>
+          <div id="typeDiff"></div>
         </div>
         <div class="ai-block">
-          <div class="label">复习优先级</div>
+          <div class="label">复习优先级 <span id="levelBadge"></span></div>
           <div class="value" id="aLevel"></div>
+          <div id="levelDiff"></div>
         </div>
         <div class="ai-block full">
-          <div class="label">易错 &amp; 出题陷阱提醒</div>
+          <div class="label">易错 &amp; 出题陷阱提醒 <span id="mistakeBadge"></span></div>
           <div class="value" id="aMistake"></div>
+          <div id="mistakeDiff"></div>
         </div>
         <div class="ai-block full">
           <div class="label">潜在混淆知识点方向提示</div>
@@ -81,6 +87,7 @@
         根据上方混淆提示，在库中检索真实笔记并人工确认绑定；绑定后可跳转对比阅读
       </div>
 
+      <div id="relationGraph" class="graph-wrap" style="margin-bottom:14px"></div>
       <div id="relationList"></div>
 
       <div style="margin-top:18px;padding-top:18px;border-top:1px solid var(--border)">
@@ -110,6 +117,20 @@
       else { el.textContent = '尚未生成，可点击下方按钮获取'; el.classList.add('empty-value'); }
     }
 
+    /** 幻觉对照：人工修正过的字段显示「AI原判 → 当前值」并打标 */
+    function renderDiff(key, current, original, corrected) {
+      const badge = document.getElementById(key + 'Badge');
+      const diff = document.getElementById(key + 'Diff');
+      if (corrected) {
+        badge.innerHTML = '<span class="corrected-badge">已人工校正</span>';
+        diff.innerHTML = '<div class="diff-box"><span class="orig">AI 原判：' + escapeHtml(original) +
+          '</span><span class="arrow">→</span>当前：' + escapeHtml(current) + '</div>';
+      } else {
+        badge.innerHTML = '';
+        diff.innerHTML = '';
+      }
+    }
+
     async function loadMeta() {
       try {
         const [subjects, tags] = await Promise.all([Api.subjectList(), Api.tagList()]);
@@ -132,11 +153,22 @@
         document.getElementById('dTime').textContent = String(n.createTime || '').replace('T', ' ').slice(0, 16) || '—';
         document.getElementById('dOriginal').textContent = n.originalText || '';
 
+        // 复习闭环状态
+        const reviewTxt = (n.masteryStatus || '未掌握') + ' · 已复习 ' + (n.reviewCount || 0) + ' 次' +
+          (n.nextReviewTime ? ' · 下次复习 ' + String(n.nextReviewTime).replace('T', ' ').slice(0, 16) : ' · 尚未排期');
+        document.getElementById('dReview').textContent = reviewTxt;
+
         val('aCore', n.aiCorePoint);
         val('aType', n.aiExamType);
         val('aLevel', n.aiReviewLevel);
         val('aMistake', n.aiMistakeTip);
         val('aConfuse', n.aiConfuseHint);
+
+        // 幻觉治理：AI原判 → 人工修正 对照
+        renderDiff('core', n.aiCorePoint, n.aiCorePointOrig, n.coreCorrected);
+        renderDiff('type', n.aiExamType, n.aiExamTypeOrig, n.typeCorrected);
+        renderDiff('level', n.aiReviewLevel, n.aiReviewLevelOrig, n.levelCorrected);
+        renderDiff('mistake', n.aiMistakeTip, n.aiMistakeTipOrig, n.mistakeCorrected);
       } catch (e) {
         UI.toast(e.message, 'error');
       } finally {
@@ -148,10 +180,13 @@
       try {
         const list = await Api.relationList(noteId);
         const box = document.getElementById('relationList');
+        const graph = document.getElementById('relationGraph');
         if (!list || list.length === 0) {
+          graph.innerHTML = '<div class="graph-empty">暂未绑定混淆笔记，绑定后这里会显示关系图谱</div>';
           box.innerHTML = '<div class="text-faint" style="font-size:13px;padding:8px 0">暂未绑定混淆笔记</div>';
           return;
         }
+        renderGraph(graph, list);
         box.innerHTML = list.map(r => {
           const other = r.confusedNoteId;
           const text = (r.confusedNoteText || '').replace(/\s+/g, ' ').slice(0, 60);
@@ -174,6 +209,66 @@
           };
         });
       } catch (e) { UI.toast(e.message, 'error'); }
+    }
+
+    /** 混淆关系图谱：中心为当前笔记，卫星为已绑定的混淆笔记，节点可点击跳转 */
+    function renderGraph(container, list) {
+      const W = 680, H = 260, cx = W / 2, cy = H / 2;
+      const n = list.length;
+      const radius = Math.min(100, 60 + n * 6);
+      const centerText = (currentNote && currentNote.subjectName) || '当前笔记';
+      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="混淆关系图谱">';
+      svg += '<title>混淆关系图谱</title>';
+      // 卫星节点坐标（圆周均匀分布）
+      const pts = list.map((r, i) => {
+        const angle = -Math.PI / 2 + (2 * Math.PI * i / n);
+        return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle), r: r };
+      });
+      // 连线
+      pts.forEach(p => {
+        svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p.x.toFixed(1) + '" y2="' + p.y.toFixed(1) +
+          '" stroke="#cfd7e0" stroke-width="1"/>';
+      });
+      // 卫星节点
+      pts.forEach((p, i) => {
+        const label = (p.r.confusedCorePoint || p.r.confusedNoteText || '笔记').replace(/\s+/g, ' ').slice(0, 10);
+        svg += '<g style="cursor:pointer" onclick="location.href=\'/note-detail.html?id=' + p.r.confusedNoteId + '\'">' +
+          '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="22" fill="#edf2f8" stroke="#2c5282" stroke-width="1"/>' +
+          '<text x="' + p.x.toFixed(1) + '" y="' + (p.y.toFixed(1) + 4) + '" text-anchor="middle" font-size="11" fill="#2c5282">' + escapeHtml(label) + '</text>' +
+          '<text x="' + p.x.toFixed(1) + '" y="' + (p.y.toFixed(1) + 36) + '" text-anchor="middle" font-size="11" fill="#6b7785">笔记 ' + p.r.confusedNoteId + '</text>' +
+          '</g>';
+      });
+      // 中心节点
+      svg += '<circle cx="' + cx + '" cy="' + cy + '" r="30" fill="#2c5282"/>' +
+        '<text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="12" fill="#ffffff">' + escapeHtml(centerText.slice(0, 6)) + '</text>' +
+        '<text x="' + cx + '" y="' + (cy + 20) + '" text-anchor="middle" font-size="11" fill="#dbe6f2">当前笔记</text>';
+      svg += '</svg>';
+      container.innerHTML = svg;
+    }
+
+    /** 导出 Anki 风格复习卡片：正面=考点，背面=原文+陷阱，制表符分隔 */
+    function exportCard() {
+      if (!currentNote) { UI.toast('笔记尚未加载完成', 'error'); return; }
+      const n = currentNote;
+      const tagNames = (n.tagIds || '').split(',').filter(Boolean).map(id => tagMap[id]).filter(Boolean).join(' ');
+      const front = n.aiCorePoint || (n.originalText || '').replace(/\s+/g, ' ').slice(0, 40);
+      const back =
+        '【考点】' + (n.aiCorePoint || '未解析') + '\n' +
+        '【原文】' + (n.originalText || '') + '\n' +
+        '【来源】' + (n.sourceInfo || '未填写') + '\n' +
+        '【题型】' + (n.aiExamType || '未定') + ' / 优先级：' + (n.aiReviewLevel || '未定') + '\n' +
+        '【易错陷阱】' + (n.aiMistakeTip || '暂无');
+      const tags = ['考研笔记', n.subjectName || '', tagNames, '优先级-' + (n.aiReviewLevel || '未定')].filter(Boolean).join(' ');
+      const line = front + '\t' + back + '\t' + tags + '\n';
+      const blob = new Blob(['\uFEFF' + line], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '复习卡片_笔记' + n.id + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      UI.toast('复习卡片已导出');
     }
 
     async function runAi(fn, label, reload) {
@@ -227,6 +322,7 @@
       finally { UI.loading(false); }
     };
 
+    document.getElementById('exportBtn').onclick = exportCard;
     document.getElementById('editBtn').onclick = () => { location.href = '/note-form.html?id=' + noteId; };
     document.getElementById('deleteBtn').onclick = async () => {
       if (!await UI.confirm('删除笔记', '删除后不可恢复，确认删除这条笔记吗？')) return;

@@ -32,4 +32,15 @@ public interface KaoyanNoteService {
 
     /** 按钮3：获取潜在混淆知识点方向提示（仅文字，不自动绑定） */
     void generateConfuseHint(Long noteId);
+
+    /* ===== 创新点：复习闭环 + 幻觉治理 ===== */
+
+    /** 今日待复习列表：由 AI 优先级驱动排期，到期笔记 */
+    List<KaoyanNote> findDueNotes();
+
+    /** 复习反馈：记录掌握度并推算下次复习时间 */
+    void markReviewed(Long noteId, String masteryStatus);
+
+    /** 计算校正标记：current 与 orig 不一致则视为人工改过，供详情页展示对照 */
+    void fillCorrectionFlags(KaoyanNote note);
 }

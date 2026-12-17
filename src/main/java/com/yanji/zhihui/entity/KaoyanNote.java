@@ -36,6 +36,28 @@ public class KaoyanNote {
     /** AI 潜在混淆知识点方向提示（仅文字，不自动绑定） */
     private String aiConfuseHint;
 
+    /* ===== 幻觉治理：AI 原始输出快照（人工修改 current 值时保留） ===== */
+    private String aiCorePointOrig;
+    private String aiExamTypeOrig;
+    private String aiReviewLevelOrig;
+    private String aiMistakeTipOrig;
+
+    /* ===== 复习闭环：掌握度 + 排期 ===== */
+    /** 掌握度：未掌握/巩固中/已掌握 */
+    private String masteryStatus;
+    /** 上次复习时间 */
+    private Date lastReviewTime;
+    /** 下次复习时间（由 AI 优先级与掌握度推算） */
+    private Date nextReviewTime;
+    /** 累计复习次数 */
+    private Integer reviewCount;
+
+    /** 派生字段：该字段是否被人工校正过（current 与 orig 不一致），仅前端展示用，非表字段 */
+    private Boolean coreCorrected;
+    private Boolean levelCorrected;
+    private Boolean typeCorrected;
+    private Boolean mistakeCorrected;
+
     private Date createTime;
     private Date updateTime;
 

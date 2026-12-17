@@ -18,6 +18,18 @@
       <button class="btn btn-primary" id="addNoteBtn">新增笔记</button>
     </div>
 
+    <!-- 今日待复习：由 AI 复习优先级驱动的复习排期 -->
+    <div class="card review-card">
+      <div class="review-head">
+        <div>
+          <h2>今日待复习</h2>
+          <div class="text-sub" style="font-size:12px">按 AI 复习优先级排期：必背每天、熟悉隔天、了解每周；复习后自动推算下次</div>
+        </div>
+        <span class="review-count" id="dueCount">—</span>
+      </div>
+      <div id="dueList"></div>
+    </div>
+
     <!-- 多条件筛选 -->
     <div class="card filterbar">
       <div class="field">
@@ -46,9 +58,11 @@
             <tr>
               <th style="width:34%">摘抄原文</th>
               <th style="width:14%">所属科目</th>
-              <th style="width:18%">标签</th>
+              <th style="width:16%">标签</th>
               <th style="width:18%">核心考点</th>
-              <th style="width:16%">录入时间</th>
+              <th style="width:8%">优先级</th>
+              <th style="width:10%">掌握度</th>
+              <th style="width:14%">录入时间</th>
             </tr>
           </thead>
           <tbody id="noteBody"></tbody>
@@ -61,6 +75,75 @@
   <script src="/js/api.js"></script>
   <script>
     let subjects = [], tags = [];
+
+    async function loadDueNotes() {
+      const box = document.getElementById('dueList');
+      const cnt = document.getElementById('dueCount');
+      try {
+        const list = await Api.dueNotes();
+        if (!list || list.length === 0) {
+          cnt.textContent = '0 条';
+          box.innerHTML = '<div class="review-empty">今日没有到期的复习任务，继续保持</div>';
+          return;
+        }
+        cnt.textContent = list.length + ' 条';
+        box.innerHTML = list.map(n => {
+          const level = n.aiReviewLevel || '未定级';
+          const levelCls = level === '必背' ? 'lv-must' : (level === '熟悉' ? 'lv-fam' : 'lv-know');
+          const mastery = n.masteryStatus || '未掌握';
+          const excerpt = (n.aiCorePoint || n.originalText || '').replace(/\s+/g, ' ').slice(0, 44);
+          return '<div class="due-row">' +
+            '<div class="due-main">' +
+              '<a class="due-title" href="/note-detail.html?id=' + n.id + '">' + escapeHtml(excerpt) + '</a>' +
+              '<div class="due-meta"><span class="due-subject">' + escapeHtml(n.subjectName || '') + '</span>' +
+                '<span class="level-tag ' + levelCls + '">' + escapeHtml(level) + '</span>' +
+                '<span class="mastery-tag">掌握度：' + escapeHtml(mastery) + '</span>' +
+                '<span class="text-faint">已复习 ' + (n.reviewCount || 0) + ' 次</span></div>' +
+            '</div>' +
+            '<button class="btn btn-secondary btn-sm" data-reviewed="' + n.id + '">已复习</button>' +
+          '</div>';
+        }).join('');
+        box.querySelectorAll('[data-reviewed]').forEach(btn => {
+          btn.onclick = () => openReviewDialog(btn.getAttribute('data-reviewed'));
+        });
+      } catch (e) {
+        cnt.textContent = '—';
+        box.innerHTML = '<div class="review-empty">加载失败：' + escapeHtml(e.message) + '</div>';
+      }
+    }
+
+    function openReviewDialog(id) {
+      const mask = document.createElement('div');
+      mask.className = 'modal-mask show';
+      mask.innerHTML =
+        '<div class="modal">' +
+        '<h3>记录本次复习</h3>' +
+        '<p>选择你当前的掌握程度，系统会据此推算下次复习时间</p>' +
+        '<div class="mastery-choices">' +
+          '<button class="btn btn-secondary" data-m="未掌握">未掌握</button>' +
+          '<button class="btn btn-primary" data-m="巩固中">巩固中</button>' +
+          '<button class="btn btn-secondary" data-m="已掌握">已掌握</button>' +
+        '</div>' +
+        '<div class="actions"><button class="btn btn-secondary" data-cancel>取消</button></div>' +
+        '</div>';
+      document.body.appendChild(mask);
+      const done = () => mask.remove();
+      mask.querySelector('[data-cancel]').onclick = done;
+      mask.onclick = e => { if (e.target === mask) done(); };
+      mask.querySelectorAll('[data-m]').forEach(b => {
+        b.onclick = async () => {
+          const mastery = b.getAttribute('data-m');
+          done();
+          UI.loading(true, '保存复习记录…');
+          try {
+            await Api.noteMarkReviewed(id, mastery);
+            UI.toast('已记录，下次复习时间已更新');
+            await loadDueNotes();
+          } catch (e) { UI.toast(e.message, 'error'); }
+          finally { UI.loading(false); }
+        };
+      });
+    }
 
     async function initFilters() {
       try {
@@ -110,6 +193,8 @@
             '<td>' + escapeHtml(n.subjectName || '—') + '</td>' +
             '<td>' + (tagHtml || '<span class="text-faint">—</span>') + '</td>' +
             '<td>' + (n.aiCorePoint ? escapeHtml(n.aiCorePoint.slice(0, 40)) : '<span class="text-faint">未解析</span>') + '</td>' +
+            '<td>' + levelTag(n.aiReviewLevel) + '</td>' +
+            '<td>' + masteryTag(n.masteryStatus) + '</td>' +
             '<td class="text-sub">' + escapeHtml(fmtTime(n.createTime)) + '</td>';
           body.appendChild(tr);
         });
@@ -123,6 +208,18 @@
     function fmtTime(t) {
       if (!t) return '—';
       return String(t).replace('T', ' ').slice(0, 16);
+    }
+
+    function levelTag(level) {
+      if (!level) return '<span class="text-faint">—</span>';
+      const cls = level === '必背' ? 'lv-must' : (level === '熟悉' ? 'lv-fam' : 'lv-know');
+      return '<span class="level-tag ' + cls + '">' + escapeHtml(level) + '</span>';
+    }
+
+    function masteryTag(mastery) {
+      if (!mastery) return '<span class="text-faint">—</span>';
+      const cls = mastery === '已掌握' ? 'ms-done' : (mastery === '巩固中' ? 'ms-doing' : 'ms-new');
+      return '<span class="mastery-tag ' + cls + '">' + escapeHtml(mastery) + '</span>';
     }
 
     document.getElementById('searchBtn').onclick = loadNotes;
@@ -139,7 +236,7 @@
 
     (async () => {
       await initFilters();
-      await loadNotes();
+      await Promise.all([loadDueNotes(), loadNotes()]);
     })();
   </script>
 </body>

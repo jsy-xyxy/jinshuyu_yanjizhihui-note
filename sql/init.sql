@@ -70,6 +70,16 @@ CREATE TABLE `kaoyan_note` (
   `ai_review_level` VARCHAR(20)  DEFAULT NULL            COMMENT 'AI复习优先级：必背/熟悉/了解（可人工修改）',
   `ai_mistake_tip` TEXT          DEFAULT NULL            COMMENT 'AI生成的易错&出题陷阱提醒（可人工修改）',
   `ai_confuse_hint` TEXT         DEFAULT NULL            COMMENT 'AI给出的潜在混淆知识点方向文字提示',
+  /* === 幻觉治理：AI 原始输出快照，人工修改 current 值时保留，用于「AI原判→人工修正」对照 === */
+  `ai_core_point_orig`   TEXT        DEFAULT NULL        COMMENT 'AI核心考点原始输出快照',
+  `ai_exam_type_orig`    VARCHAR(50) DEFAULT NULL        COMMENT 'AI题型原始输出快照',
+  `ai_review_level_orig` VARCHAR(20) DEFAULT NULL        COMMENT 'AI优先级原始输出快照',
+  `ai_mistake_tip_orig`  TEXT        DEFAULT NULL        COMMENT 'AI易错提醒原始输出快照',
+  /* === 复习闭环：掌握度 + 排期，由 AI 优先级驱动，不新增表 === */
+  `mastery_status`   VARCHAR(20) NOT NULL DEFAULT '未掌握' COMMENT '掌握度：未掌握/巩固中/已掌握',
+  `last_review_time` DATETIME    DEFAULT NULL            COMMENT '上次复习时间',
+  `next_review_time` DATETIME    DEFAULT NULL            COMMENT '下次复习时间（由AI优先级与掌握度推算）',
+  `review_count`     INT         NOT NULL DEFAULT 0      COMMENT '累计复习次数',
   `create_time`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '录入时间',
   `update_time`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
@@ -170,6 +180,23 @@ VALUES
 -- 易混淆关联：栈 <-> 队列（note 1 与 note 2）
 INSERT INTO `note_confuse_relation` (`note_id_a`, `note_id_b`, `create_time`) VALUES
 (1, 2, '2026-12-05 11:00:00');
+
+-- ============================================================
+-- 创新点演示数据：幻觉治理 + 复习闭环（导入后即可看到效果）
+-- ============================================================
+
+-- 1) 幻觉对照演示：note1 的核心考点被人工修正过，保留 AI 原判快照。
+--    详情页会显示「AI原判 → 人工修正」对照，体现处理大模型幻觉的工程意识。
+UPDATE `kaoyan_note`
+SET `ai_core_point_orig` = '栈是一种线性表',
+    `ai_review_level_orig` = '熟悉'
+WHERE `id` = 1;
+
+-- 2) 复习排期演示：把若干笔记的下次复习时间设为过去，使首页「今日待复习」有真实数据。
+--    note1 必背（过去1天）、note2 熟悉（过去2天）、note3 必背（过去1天）。
+UPDATE `kaoyan_note` SET `next_review_time` = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE `id` = 1;
+UPDATE `kaoyan_note` SET `next_review_time` = DATE_SUB(NOW(), INTERVAL 2 DAY) WHERE `id` = 2;
+UPDATE `kaoyan_note` SET `next_review_time` = DATE_SUB(NOW(), INTERVAL 1 DAY), `mastery_status` = '巩固中', `review_count` = 1 WHERE `id` = 3;
 
 -- ============================================================
 -- 校验（可选执行）

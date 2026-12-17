@@ -87,4 +87,20 @@ public class KaoyanNoteController {
         service.generateConfuseHint(id);
         return Result.ok("混淆方向提示已生成并保存", null);
     }
+
+    /* ===== 创新点：复习闭环 ===== */
+
+    /** 今日待复习列表：由 AI 优先级驱动的复习排期 */
+    @GetMapping("/review/due")
+    public Result<List<KaoyanNote>> dueNotes() {
+        return Result.ok(service.findDueNotes());
+    }
+
+    /** 复习反馈：记录本次掌握度，自动推算下次复习时间 */
+    @PostMapping("/review/mark")
+    public Result<?> markReviewed(@RequestParam Long id,
+                                  @RequestParam(required = false, defaultValue = "巩固中") String mastery) {
+        service.markReviewed(id, mastery);
+        return Result.ok("复习记录已保存，下次复习时间已更新", null);
+    }
 }

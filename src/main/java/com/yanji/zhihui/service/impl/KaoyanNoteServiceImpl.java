@@ -6,6 +6,7 @@ import com.yanji.zhihui.service.AiClient;
 import com.yanji.zhihui.service.KaoyanNoteService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,12 +30,31 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
 
     @Override
     public List<KaoyanNote> findByCondition(Map<String, Object> params) {
-        return mapper.findByCondition(params);
+        List<KaoyanNote> list = mapper.findByCondition(params);
+        if (list != null) list.forEach(this::fillCorrectionFlags);
+        return list;
     }
 
     @Override
     public KaoyanNote findById(Long id) {
-        return mapper.findById(id);
+        KaoyanNote note = mapper.findById(id);
+        fillCorrectionFlags(note);
+        return note;
+    }
+
+    @Override
+    public void fillCorrectionFlags(KaoyanNote note) {
+        if (note == null) return;
+        // current 非空、orig 非空且两者不一致 => 判定为人工校正过
+        note.setCoreCorrected(differs(note.getAiCorePoint(), note.getAiCorePointOrig()));
+        note.setTypeCorrected(differs(note.getAiExamType(), note.getAiExamTypeOrig()));
+        note.setLevelCorrected(differs(note.getAiReviewLevel(), note.getAiReviewLevelOrig()));
+        note.setMistakeCorrected(differs(note.getAiMistakeTip(), note.getAiMistakeTipOrig()));
+    }
+
+    /** 判断 current 与 orig 是否存在实质差异（人工校正） */
+    private static boolean differs(String current, String original) {
+        return current != null && original != null && !current.trim().equals(original.trim());
     }
 
     @Override
@@ -104,7 +124,13 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         if (gotCore) note.setAiCorePoint(corePoint);
         if (gotType) note.setAiExamType(examType);
         if (gotLevel) note.setAiReviewLevel(reviewLevel);
-        mapper.updateAiFields(note); // AI 结果落库
+        mapper.updateAiGenerated(note); // AI 结果 + 原判快照同时落库
+
+        // 复习闭环：解析出优先级后自动排下次复习时间（必背1天/熟悉3天/了解7天）
+        if (gotLevel) {
+            note.setNextReviewTime(calcNextReview(reviewLevel, note.getMasteryStatus()));
+            mapper.updateReviewSchedule(note);
+        }
     }
 
     /** 按钮2：生成易错&出题陷阱提醒，落库到 ai_mistake_tip */
@@ -121,7 +147,7 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
 
         String result = aiClient.chat(systemPrompt, userPrompt);
         note.setAiMistakeTip(result);
-        mapper.updateAiFields(note); // AI 结果落库
+        mapper.updateAiGenerated(note); // AI 结果 + 原判快照同时落库
     }
 
     /** 按钮3：潜在混淆知识点方向提示，落库到 ai_confuse_hint（仅文字，人做最终绑定） */
@@ -181,5 +207,58 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         if (v.contains("熟悉")) return "熟悉";
         if (v.contains("了解")) return "了解";
         return value;
+    }
+
+    /* ========== 创新点：复习闭环 ========== */
+
+    @Override
+    public List<KaoyanNote> findDueNotes() {
+        List<KaoyanNote> list = mapper.findDueNotes();
+        if (list != null) list.forEach(this::fillCorrectionFlags);
+        return list;
+    }
+
+    @Override
+    @Transactional
+    public void markReviewed(Long noteId, String masteryStatus) {
+        KaoyanNote note = mapper.findById(noteId);
+        if (note == null) {
+            throw new IllegalArgumentException("笔记不存在");
+        }
+        // 校验掌握度取值，非法值归一为「巩固中」
+        String status = normalizeMastery(masteryStatus);
+        note.setMasteryStatus(status);
+        note.setNextReviewTime(calcNextReview(note.getAiReviewLevel(), status));
+        mapper.updateReview(note);
+    }
+
+    /** 掌握度归一化 */
+    private static String normalizeMastery(String value) {
+        if (value == null) return "巩固中";
+        if (value.contains("掌握") && !value.contains("未")) return "已掌握";
+        if (value.contains("未")) return "未掌握";
+        if (value.contains("巩固")) return "巩固中";
+        return "巩固中";
+    }
+
+    /**
+     * 计算下次复习间隔：基础间隔由 AI 优先级决定，掌握度做系数修正。
+     * 必背=1天 / 熟悉=3天 / 了解=7天；
+     * 已掌握×2（拉长），巩固中×1，未掌握×0.5（加密）。
+     */
+    private static Date calcNextReview(String reviewLevel, String masteryStatus) {
+        int baseDays;
+        String level = reviewLevel == null ? "" : reviewLevel;
+        if (level.contains("必背")) baseDays = 1;
+        else if (level.contains("熟悉")) baseDays = 3;
+        else baseDays = 7; // 了解 或未解析，给最长间隔
+
+        double factor = 1.0;
+        String mastery = masteryStatus == null ? "" : masteryStatus;
+        if (mastery.contains("已掌握")) factor = 2.0;
+        else if (mastery.contains("未掌握")) factor = 0.5;
+
+        long millis = Math.round(baseDays * factor * 24 * 60 * 60 * 1000);
+        return new Date(System.currentTimeMillis() + millis);
     }
 }
