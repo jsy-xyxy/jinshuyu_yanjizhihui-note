@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>笔记详情 —— 研记智汇</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <script>document.addEventListener('DOMContentLoaded', function () { UI.renderTopbar('note'); });</script>
+
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>笔记详情</h1>
+        <div class="sub"><a href="/index.html">返回工作台</a></div>
+      </div>
+      <div>
+        <button class="btn btn-secondary" id="editBtn">编辑笔记</button>
+        <button class="btn btn-danger" id="deleteBtn">删除</button>
+      </div>
+    </div>
+
+    <!-- 基础信息 -->
+    <div class="card detail-section">
+      <h2>摘抄信息</h2>
+      <div class="kv">
+        <div class="k">所属科目</div><div class="v" id="dSubject">—</div>
+        <div class="k">复习标签</div><div class="v" id="dTags">—</div>
+        <div class="k">资料来源</div><div class="v" id="dSource">—</div>
+        <div class="k">录入时间</div><div class="v" id="dTime">—</div>
+      </div>
+      <div style="margin-top:16px" class="original-text" id="dOriginal"></div>
+    </div>
+
+    <!-- AI 生成内容 -->
+    <div class="card detail-section">
+      <div class="row-between" style="margin-bottom:14px">
+        <h2 class="mt-0 mb-0" style="border:none;padding:0">智能解析结果</h2>
+        <span class="text-faint" style="font-size:12px">结果已保存，可手动修改</span>
+      </div>
+      <div class="ai-grid">
+        <div class="ai-block">
+          <div class="label">核心考点</div>
+          <div class="value" id="aCore"></div>
+        </div>
+        <div class="ai-block">
+          <div class="label">预判题型</div>
+          <div class="value" id="aType"></div>
+        </div>
+        <div class="ai-block">
+          <div class="label">复习优先级</div>
+          <div class="value" id="aLevel"></div>
+        </div>
+        <div class="ai-block full">
+          <div class="label">易错 &amp; 出题陷阱提醒</div>
+          <div class="value" id="aMistake"></div>
+        </div>
+        <div class="ai-block full">
+          <div class="label">潜在混淆知识点方向提示</div>
+          <div class="value" id="aConfuse"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI 操作按钮 -->
+    <div class="card detail-section">
+      <h2>智能分析</h2>
+      <div class="text-sub" style="margin-bottom:14px;font-size:13px">针对本条笔记调用，结果自动保存到上方字段</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="btnAnalyze">解析考点 / 题型 / 优先级</button>
+        <button class="btn btn-secondary" id="btnMistake">生成易错陷阱提醒</button>
+        <button class="btn btn-secondary" id="btnConfuse">获取混淆方向提示</button>
+      </div>
+    </div>
+
+    <!-- 混淆关联 -->
+    <div class="card detail-section">
+      <h2>易混淆笔记关联</h2>
+      <div class="text-sub" style="margin-bottom:14px;font-size:13px">
+        根据上方混淆提示，在库中检索真实笔记并人工确认绑定；绑定后可跳转对比阅读
+      </div>
+
+      <div id="relationList"></div>
+
+      <div style="margin-top:18px;padding-top:18px;border-top:1px solid var(--border)">
+        <label style="font-size:13px;color:var(--text-sub);display:block;margin-bottom:6px">检索库内笔记进行绑定</label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <input type="text" id="relKeyword" style="flex:1;min-width:220px;border:1px solid var(--border-strong);border-radius:6px;padding:8px 10px" placeholder="输入关键词，如：队列、进程">
+          <button class="btn btn-secondary" id="relSearchBtn">搜索</button>
+        </div>
+        <div id="searchResults" class="search-results hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const noteId = new URLSearchParams(location.search).get('id');
+    let currentNote = null;
+    let tagMap = {}, subjectMap = {};
+
+    if (!noteId) {
+      UI.toast('缺少笔记编号', 'error');
+    }
+
+    function val(elId, text) {
+      const el = document.getElementById(elId);
+      if (text) { el.textContent = text; el.classList.remove('empty-value'); }
+      else { el.textContent = '尚未生成，可点击下方按钮获取'; el.classList.add('empty-value'); }
+    }
+
+    async function loadMeta() {
+      try {
+        const [subjects, tags] = await Promise.all([Api.subjectList(), Api.tagList()]);
+        subjects.forEach(s => subjectMap[s.id] = s.subjectName);
+        tags.forEach(t => tagMap[t.id] = t.tagName);
+      } catch (e) { UI.toast(e.message, 'error'); }
+    }
+
+    async function loadNote() {
+      UI.loading(true, '加载笔记…');
+      try {
+        const n = await Api.noteDetail(noteId);
+        currentNote = n;
+        document.getElementById('dSubject').textContent = subjectMap[n.subjectId] || '—';
+        const names = (n.tagIds || '').split(',').filter(Boolean).map(id => tagMap[id]).filter(Boolean);
+        document.getElementById('dTags').innerHTML = names.length
+          ? names.map(t => '<span class="tag-chip">' + escapeHtml(t) + '</span>').join('')
+          : '<span class="text-faint">—</span>';
+        document.getElementById('dSource').textContent = n.sourceInfo || '—';
+        document.getElementById('dTime').textContent = String(n.createTime || '').replace('T', ' ').slice(0, 16) || '—';
+        document.getElementById('dOriginal').textContent = n.originalText || '';
+
+        val('aCore', n.aiCorePoint);
+        val('aType', n.aiExamType);
+        val('aLevel', n.aiReviewLevel);
+        val('aMistake', n.aiMistakeTip);
+        val('aConfuse', n.aiConfuseHint);
+      } catch (e) {
+        UI.toast(e.message, 'error');
+      } finally {
+        UI.loading(false);
+      }
+    }
+
+    async function loadRelations() {
+      try {
+        const list = await Api.relationList(noteId);
+        const box = document.getElementById('relationList');
+        if (!list || list.length === 0) {
+          box.innerHTML = '<div class="text-faint" style="font-size:13px;padding:8px 0">暂未绑定混淆笔记</div>';
+          return;
+        }
+        box.innerHTML = list.map(r => {
+          const other = r.confusedNoteId;
+          const text = (r.confusedNoteText || '').replace(/\s+/g, ' ').slice(0, 60);
+          return '<div class="confuse-item"><div class="ct">' +
+            '<a class="t" href="/note-detail.html?id=' + other + '">' + escapeHtml(text) + (r.confusedNoteText && r.confusedNoteText.length > 60 ? '…' : '') + '</a>' +
+            '<div class="s">' + escapeHtml((r.confusedCorePoint || '暂无核心考点').slice(0, 50)) + '</div></div>' +
+            '<button class="btn-link danger" data-unbind="' + other + '">解除</button></div>';
+        }).join('');
+        box.querySelectorAll('[data-unbind]').forEach(btn => {
+          btn.onclick = async () => {
+            const other = btn.getAttribute('data-unbind');
+            if (!await UI.confirm('解除关联', '确定解除这条混淆关联吗？')) return;
+            UI.loading(true, '处理中…');
+            try {
+              await Api.relationUnbind(noteId, other);
+              UI.toast('关联已解除');
+              await loadRelations();
+            } catch (e) { UI.toast(e.message, 'error'); }
+            finally { UI.loading(false); }
+          };
+        });
+      } catch (e) { UI.toast(e.message, 'error'); }
+    }
+
+    async function runAi(fn, label, reload) {
+      UI.loading(true, label);
+      try {
+        await fn(noteId);
+        UI.toast(label + '完成，结果已保存');
+        await loadNote();
+        if (reload) await loadRelations();
+      } catch (e) {
+        UI.toast(e.message, 'error');
+      } finally {
+        UI.loading(false);
+      }
+    }
+
+    document.getElementById('btnAnalyze').onclick  = () => runAi(Api.aiAnalyze.bind(Api), '考点解析', false);
+    document.getElementById('btnMistake').onclick  = () => runAi(Api.aiMistakeTip.bind(Api), '易错提醒', false);
+    document.getElementById('btnConfuse').onclick  = () => runAi(Api.aiConfuseHint.bind(Api), '混淆提示', false);
+
+    document.getElementById('relSearchBtn').onclick = async () => {
+      const kw = document.getElementById('relKeyword').value.trim();
+      UI.loading(true, '检索中…');
+      try {
+        const list = await Api.noteSearch(kw, noteId);
+        const box = document.getElementById('searchResults');
+        if (!list || list.length === 0) {
+          box.innerHTML = '<div class="row"><span class="text-sub">没有找到匹配的笔记</span></div>';
+        } else {
+          box.innerHTML = list.map(n => {
+            const excerpt = (n.originalText || '').replace(/\s+/g, ' ').slice(0, 50);
+            return '<div class="row"><div class="info"><div class="t">' + escapeHtml(excerpt) + '</div>' +
+              '<div class="s">' + escapeHtml(n.subjectName || '') + ' · ' + escapeHtml((n.aiCorePoint || '未解析').slice(0, 30)) + '</div></div>' +
+              '<button class="btn btn-primary btn-sm" data-bind="' + n.id + '">绑定</button></div>';
+          }).join('');
+          box.querySelectorAll('[data-bind]').forEach(btn => {
+            btn.onclick = async () => {
+              const other = btn.getAttribute('data-bind');
+              UI.loading(true, '绑定中…');
+              try {
+                await Api.relationBind(noteId, other);
+                UI.toast('混淆关联已建立');
+                await loadRelations();
+              } catch (e) { UI.toast(e.message, 'error'); }
+              finally { UI.loading(false); }
+            };
+          });
+        }
+        box.classList.remove('hidden');
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    };
+
+    document.getElementById('editBtn').onclick = () => { location.href = '/note-form.html?id=' + noteId; };
+    document.getElementById('deleteBtn').onclick = async () => {
+      if (!await UI.confirm('删除笔记', '删除后不可恢复，确认删除这条笔记吗？')) return;
+      UI.loading(true, '删除中…');
+      try {
+        await Api.noteDelete(noteId);
+        UI.toast('笔记已删除');
+        setTimeout(() => { location.href = '/index.html'; }, 400);
+      } catch (e) { UI.toast(e.message, 'error'); UI.loading(false); }
+    };
+
+    (async () => { await loadMeta(); await loadNote(); await loadRelations(); })();
+  </script>
+</body>
+</html>

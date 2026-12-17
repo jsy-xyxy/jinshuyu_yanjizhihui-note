@@ -1,0 +1,185 @@
+package com.yanji.zhihui.service.impl;
+
+import com.yanji.zhihui.entity.KaoyanNote;
+import com.yanji.zhihui.mapper.KaoyanNoteMapper;
+import com.yanji.zhihui.service.AiClient;
+import com.yanji.zhihui.service.KaoyanNoteService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 考研笔记业务实现 —— 基础 CRUD + 三个 AI 智能按钮。
+ *
+ * 关键设计：AI 只处理当前单条笔记（noteId 定位），返回结果立即落库，
+ * 前端展示的 ai_* 字段均可人工编辑修改，修正大模型幻觉。
+ */
+@Service
+public class KaoyanNoteServiceImpl implements KaoyanNoteService {
+
+    private final KaoyanNoteMapper mapper;
+    private final AiClient aiClient;
+
+    public KaoyanNoteServiceImpl(KaoyanNoteMapper mapper, AiClient aiClient) {
+        this.mapper = mapper;
+        this.aiClient = aiClient;
+    }
+
+    @Override
+    public List<KaoyanNote> findByCondition(Map<String, Object> params) {
+        return mapper.findByCondition(params);
+    }
+
+    @Override
+    public KaoyanNote findById(Long id) {
+        return mapper.findById(id);
+    }
+
+    @Override
+    @Transactional
+    public void add(KaoyanNote note) {
+        mapper.insert(note);
+    }
+
+    @Override
+    @Transactional
+    public void update(KaoyanNote note) {
+        mapper.updateById(note);
+    }
+
+    @Override
+    @Transactional
+    public void updateAll(KaoyanNote note) {
+        // 人工编辑：整行更新，AI 字段一并写回，用于修正幻觉
+        mapper.updateById(note);
+        mapper.updateAiFields(note);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        mapper.deleteById(id); // 关联表外键 ON DELETE CASCADE 自动清理
+    }
+
+    @Override
+    public List<KaoyanNote> searchForConfuse(String keyword, Long excludeId) {
+        return mapper.searchForConfuse(keyword, excludeId);
+    }
+
+    /** 按钮1：解析考点 / 题型 / 优先级，三项一次调用，按行解析后落库 */
+    @Override
+    @Transactional
+    public void analyzeNote(Long noteId) {
+        KaoyanNote note = mapper.findById(noteId);
+        if (note == null) {
+            throw new IllegalArgumentException("笔记不存在");
+        }
+        String systemPrompt = "你是考研辅导老师。请严格按三行输出，不要多余文字：\n"
+                + "第一行格式：考点：<简短核心考点>\n"
+                + "第二行格式：题型：选择题/简答题/论述题（三选一）\n"
+                + "第三行格式：优先级：必背/熟悉/了解（三选一）";
+        String userPrompt = "请分析以下考研笔记：\n摘抄原文：" + note.getOriginalText()
+                + "\n资料来源：" + note.getSourceInfo();
+
+        String result = aiClient.chat(systemPrompt, userPrompt);
+        // 宽松解析：兼容全角/半角冒号、"核心考点"、行首序号、markdown 加粗等模型常见输出变体
+        boolean gotCore = false, gotType = false, gotLevel = false;
+        String corePoint = null, examType = null, reviewLevel = null;
+        for (String raw : AiClient.splitLines(result)) {
+            String line = stripDecoration(raw);
+            String[] kv = splitKeyValue(line);
+            if (kv == null) continue;
+            String key = kv[0], value = kv[1];
+            if (!gotCore && (key.contains("考点"))) {
+                corePoint = value; gotCore = true;
+            } else if (!gotType && key.contains("题型")) {
+                examType = normalizeExamType(value); gotType = true;
+            } else if (!gotLevel && (key.contains("优先级") || key.contains("复习"))) {
+                reviewLevel = normalizeReviewLevel(value); gotLevel = true;
+            }
+        }
+        // 只有解析到内容才覆盖，避免模型格式跑偏时把已有数据清空
+        if (gotCore) note.setAiCorePoint(corePoint);
+        if (gotType) note.setAiExamType(examType);
+        if (gotLevel) note.setAiReviewLevel(reviewLevel);
+        mapper.updateAiFields(note); // AI 结果落库
+    }
+
+    /** 按钮2：生成易错&出题陷阱提醒，落库到 ai_mistake_tip */
+    @Override
+    @Transactional
+    public void generateMistakeTip(Long noteId) {
+        KaoyanNote note = mapper.findById(noteId);
+        if (note == null) {
+            throw new IllegalArgumentException("笔记不存在");
+        }
+        String systemPrompt = "你是考研命题专家。针对给定知识点，指出考生高频踩坑点和概念混淆陷阱，"
+                + "用简洁中文分条列出，不要超过200字。";
+        String userPrompt = "知识点摘抄：" + note.getOriginalText();
+
+        String result = aiClient.chat(systemPrompt, userPrompt);
+        note.setAiMistakeTip(result);
+        mapper.updateAiFields(note); // AI 结果落库
+    }
+
+    /** 按钮3：潜在混淆知识点方向提示，落库到 ai_confuse_hint（仅文字，人做最终绑定） */
+    @Override
+    @Transactional
+    public void generateConfuseHint(Long noteId) {
+        KaoyanNote note = mapper.findById(noteId);
+        if (note == null) {
+            throw new IllegalArgumentException("笔记不存在");
+        }
+        String systemPrompt = "你是考研辅导老师。请指出哪些类型的知识点容易与本知识点发生混淆，"
+                + "给出可用于检索的关键词方向，用简洁中文描述，不要超过150字。"
+                + "注意：你只需输出文字方向提示，不要尝试匹配或访问任何笔记库。";
+        String userPrompt = "本笔记原文：" + note.getOriginalText()
+                + "\n已提炼核心考点：" + (note.getAiCorePoint() == null ? "无" : note.getAiCorePoint());
+
+        String result = aiClient.chat(systemPrompt, userPrompt);
+        note.setAiConfuseHint(result);
+        mapper.updateAiFields(note); // AI 结果落库
+    }
+
+    /* ========== AI 输出清洗辅助方法 ========== */
+
+    /** 去掉行首序号、markdown 加粗符号、列表符号 */
+    private static String stripDecoration(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        s = s.replace("**", "").replace("__", "");
+        s = s.replaceFirst("^[-*•]\\s*", "");          // - / * / • 列表符
+        s = s.replaceFirst("^\\d+[.、)]\\s*", "");     // 1. / 1、/ 1)
+        return s.trim();
+    }
+
+    /** 按中英文冒号切分成 key/value；无冒号返回 null */
+    private static String[] splitKeyValue(String line) {
+        int idx = line.indexOf('：');
+        if (idx < 0) idx = line.indexOf(':');
+        if (idx < 0) return null;
+        String key = line.substring(0, idx).trim();
+        String value = line.substring(idx + 1).trim();
+        if (key.isEmpty() || value.isEmpty()) return null;
+        return new String[]{key, value};
+    }
+
+    /** 把题型归一到三个枚举值之一，识别不到则保留原值 */
+    private static String normalizeExamType(String value) {
+        String v = value.replaceAll("[《》\\s（）()]", "");
+        if (v.contains("选择")) return "选择题";
+        if (v.contains("简答")) return "简答题";
+        if (v.contains("论述")) return "论述题";
+        return value;
+    }
+
+    /** 把优先级归一到三个枚举值之一 */
+    private static String normalizeReviewLevel(String value) {
+        String v = value.replaceAll("[《》\\s（）()]", "");
+        if (v.contains("必背")) return "必背";
+        if (v.contains("熟悉")) return "熟悉";
+        if (v.contains("了解")) return "了解";
+        return value;
+    }
+}
