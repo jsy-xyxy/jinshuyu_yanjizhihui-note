@@ -1,0 +1,258 @@
+# 研记智汇 —— 考研考点智能摘抄整理系统
+
+> **作品名称**：研记智汇 —— 考研考点智能摘抄整理系统
+> **开发模式**：轨道B（AI 辅助开发）
+> **技术栈**：Spring Boot + Spring MVC + MyBatis + MySQL + 原生 HTML/CSS/JS
+
+---
+
+## 第 1 章 基本信息与开发模式申报
+
+| 项目 | 内容 |
+| --- | --- |
+| 姓名 | `<请填写你的姓名>` |
+| 学号 | `<请填写你的学号>` |
+| 作品名称 | 研记智汇 —— 考研考点智能摘抄整理系统 |
+| 开发模式 | **轨道B（AI 辅助开发）** |
+| Git 仓库链接 | `<请填写 Gitee/GitHub 仓库地址，必须写在文档首页>` |
+
+**开发情况说明（如实申报）**：
+本系统的业务方案由本人构思并确定——面向考研备考场景，把大模型能力嵌入「笔记整理」这一具体业务流程，而不是做一个通用笔记系统或孤立聊天窗口。在编码阶段，我借助 AI 工具辅助生成后端分层代码、Mapper SQL 与前端页面的初稿；随后我逐行阅读并人工修改了业务逻辑（如混淆关系的规范化绑定、AI 字段的局部更新策略、科目删除前的笔记占用校验），并大规模调整了前端布局、配色与文案，去除了 AI 模板常见的宣传式设计痕迹。所有智能能力均作用于单条业务笔记，AI 输出落库且支持人工校正。本作品为本人独立完成的新项目，未提交任何竞赛现成旧项目。
+
+---
+
+## 第 2 章 系统概述与创意亮点
+
+### 2.1 系统定位与业务流程
+
+面向考研备考人员，专门归集**教材摘抄、真题题干、错题片段**，并把智能能力全部嵌入笔记业务，不存在独立聊天窗口。
+
+管理员登录系统后，先维护考研科目与复习标签；然后录入摘抄原文、填写资料来源（教材页码 / 真题年份题号）、选择科目与标签。笔记保存后，可在详情页调用三个 AI 按钮：
+
+1. **智能解析**：自动提炼核心考点、预判考察题型、输出复习优先级；
+2. **易错提醒**：生成该知识点的出题陷阱与高频踩坑点；
+3. **混淆提示**：给出「哪些类型的知识点容易与本条混淆」的文字方向。
+
+用户根据混淆提示，用系统内置搜索检索库内笔记，**人工确认**真正存在混淆关系的笔记并绑定；之后两条笔记可互相跳转、对比阅读。系统支持按科目、标签多条件筛选。**所有 AI 生成内容都支持人工编辑修改，用于修正大模型幻觉。**
+
+### 2.2 解决的现实痛点
+
+- 大段课本摘抄手工归纳考点耗时，考生难以快速判断「怎么考、要不要背」；
+- 命题人常设的概念混淆陷阱，靠自己复习容易漏掉；
+- 考研中大量易混淆概念（栈/队列、进程/线程）分散在不同笔记里，缺少对比关联。
+
+### 2.3 创意亮点
+
+1. 录入摘抄后借助大模型自动提炼核心考点、预判题型、输出复习优先级，帮助考生区分背诵权重；
+2. AI 生成易错与出题陷阱提醒，贴合考研做题实际；
+3. 针对易混淆概念痛点，AI 只输出**混淆方向提示**，由**人工确认**建立笔记关联，兼顾亮点与数据准确性；
+4. 全部 AI 输出持久化存入 MySQL，并支持人工编辑校正；智能功能深度嵌入笔记流程，不是摆设聊天窗口。
+
+**已明确舍弃的第三梯队选做内容**：自测题目生成、语义检索（不做，控制开发难度）。
+
+---
+
+## 第 3 章 技术架构与目录结构
+
+### 3.1 技术栈
+
+| 层次 | 技术 | 版本 |
+| --- | --- | --- |
+| 后端框架 | Spring Boot | 2.7.18 |
+| Web 层 | Spring MVC | 随 Spring Boot |
+| 持久层 | MyBatis | 2.3.1 |
+| 数据库 | MySQL | 8.x |
+| 前端 | 原生 HTML + CSS + JavaScript | 无框架 |
+| 构建工具 | Maven | 3.6+ |
+| 运行环境 | JDK | 8 / 17 |
+
+### 3.2 后端分层
+
+严格遵循 `Controller → Service → Mapper → Entity` 四层：
+
+- **Controller**：接收 HTTP 请求、参数校验、返回统一 `Result`；
+- **Service**：业务逻辑（AI 调用、混淆绑定校验、删除保护等），接口与实现分离；
+- **Mapper**：MyBatis 数据访问，接口 + XML 分离；
+- **Entity**：与 5 张表对应的实体。
+- **common / config**：统一返回 `Result`、登录拦截器 `LoginInterceptor`、Web 配置 `WebConfig`。
+
+### 3.3 目录结构
+
+```
+yanji-zhihui-kaoyan-note/
+├── sql/init.sql                          # 建表语句 + 基础测试数据（压缩包根目录也放一份）
+├── pom.xml                               # Maven 依赖
+├── .gitignore                            # 忽略 target/.idea/密钥文件
+├── README.md                             # 本文档
+├── 启动指南.md                            # 本地启动 4 步 + 常见问题
+├── Git操作指南.md                         # 分阶段提交历史 + 推送 Gitee/GitHub 步骤
+├── 项目自查清单.md                        # 轨道B开发自查
+└── src/main/
+    ├── java/com/yanji/zhihui/
+    │   ├── YanjiZhihuiApplication.java   # 启动类
+    │   ├── common/Result.java            # 统一返回包装
+    │   ├── config/                       # 登录拦截 + Web 配置
+    │   ├── entity/                       # 5 个实体类
+    │   ├── mapper/                       # 5 个 Mapper 接口
+    │   ├── service/                      # Service 接口 + AiClient 大模型客户端
+    │   │   └── impl/                     # Service 实现（含 3 个 AI 按钮逻辑）
+    │   └── controller/                   # 5 个 Controller
+    └── resources/
+        ├── application.yml               # 主配置（密钥留空/占位）
+        ├── application-local.yml         # 本地密钥配置（.gitignore 忽略，勿提交）
+        ├── mapper/                       # 5 个 Mapper XML
+        └── static/                       # 前端页面（原生 HTML/CSS/JS）
+            ├── css/app.css               # 统一样式（清爽中性，去 AI 模板味）
+            ├── js/api.js                 # 请求封装 + 401 跳登录 + toast/确认/loading
+            ├── login.html                # 登录页
+            ├── index.html                # 笔记工作台首页（直达真实数据 + 多条件筛选）
+            ├── note-detail.html          # 笔记详情 + 3 个 AI 按钮 + 人工编辑 + 混淆绑定
+            ├── note-form.html            # 新增/编辑笔记表单（含 AI 字段人工修改）
+            └── subject-tag.html          # 考研科目与复习标签管理
+```
+
+> 说明：前端页面已全部完成，放在 `src/main/resources/static/` 下，由 Spring Boot 直接托管。所有数据经 `/api/**` 接口从后端获取，无写死假数据；未登录访问业务接口由后端返回 401，前端自动跳转登录页。页面补齐了加载、空数据、表单校验、成功/失败反馈等交互状态，配色清爽中性，规避了 AI 模板常见通病。
+
+### 3.4 架构图
+
+```mermaid
+flowchart TB
+    FE[前端页面 原生HTML/JS] -->|Ajax JSON| C[Controller]
+    C --> S[Service 业务逻辑]
+    S --> M[Mapper 数据访问]
+    M --> DB[(MySQL 5张表)]
+    S --> AI[AiClient 大模型API]
+    AI -->|文字结果| S
+    S -->|落库 ai_* 字段| DB
+    C -->|Result 统一返回| FE
+```
+
+---
+
+## 第 4 章 核心代码与设计说明
+
+### 4.1 数据库关键表字段说明
+
+共 **5 张表**，严格符合硬性约束：
+
+| 表名 | 作用 | 关键字段 |
+| --- | --- | --- |
+| `admin` | 管理员账号 | username、password |
+| `kaoyan_subject` | 考研科目 | subject_name、sort_no |
+| `note_tag` | 复习标签 | tag_name、tag_color |
+| `kaoyan_note` | 笔记核心 | subject_id、tag_ids、original_text、source_info、5 个 `ai_*` 字段 |
+| `note_confuse_relation` | 混淆关联 | note_id_a、note_id_b（唯一索引防重复） |
+
+**设计说明**：
+
+- 笔记与标签是多对多关系，但为遵守「共 5 张表」约束，采用 `tag_ids`（逗号分隔）存储，查询用 `FIND_IN_SET`，用 `GROUP_CONCAT` 聚合展示标签名。这是本系统在表数量硬约束下的取舍。
+- `ai_core_point / ai_exam_type / ai_review_level / ai_mistake_tip / ai_confuse_hint` 五个字段全部落库，且允许人工 UPDATE，解决「AI 输出只显示不落库」和「模型幻觉无法修正」两个扣分点。
+
+### 4.2 核心代码片段
+
+**（1）AI 调用大模型并落库**（`KaoyanNoteServiceImpl.analyzeNote`）：
+
+```java
+String result = aiClient.chat(systemPrompt, userPrompt);   // 调用大模型
+for (String line : AiClient.splitLines(result)) {           // 按行解析三项结果
+    if (line.startsWith("考点：")) note.setAiCorePoint(...);
+    else if (line.startsWith("题型：")) note.setAiExamType(...);
+    else if (line.startsWith("优先级：")) note.setAiReviewLevel(...);
+}
+mapper.updateAiFields(note);   // AI 结果立即落库
+```
+
+要点：只传入**当前笔记**的原文与来源；system prompt 规定严格三行格式，便于稳定解析；结果落库而非只在前端展示。
+
+**（2）AI 字段局部更新**（`KaoyanNoteMapper.xml`）：
+
+```xml
+<update id="updateAiFields">
+  UPDATE kaoyan_note
+  <set>
+    <if test="aiCorePoint != null">ai_core_point = #{aiCorePoint},</if>
+    ...
+  </set>
+  WHERE id = #{id}
+</update>
+```
+
+要点：只更新非空的 `ai_*` 字段，避免某个按钮覆盖其他按钮已生成或人工改过的内容。
+
+**（3）混淆关系规范化绑定**（`NoteConfuseRelationServiceImpl.bind`）：
+
+```java
+long a = Math.min(noteIdA, noteIdB);   // 小ID放 A，避免 (A,B)/(B,A) 重复
+long b = Math.max(noteIdA, noteIdB);
+if (mapper.countRelation(a, b) > 0) throw new IllegalStateException("已绑定");
+mapper.insert(relation);
+```
+
+要点：**AI 只给文字提示，人做最终确认绑定**；规范化顺序 + 唯一索引双重防重复。
+
+### 4.3 AI 接口调用逻辑小结
+
+三个按钮都走同一条链路：Controller 接收 `noteId` → Service 读取该笔记 → 拼接 prompt 调 `AiClient.chat()`（OpenAI 兼容协议，适配 DeepSeek 等）→ 解析文本 → `updateAiFields` 落库 → 前端详情页刷新展示。全程只处理单条笔记，不做全库批量运算。
+
+---
+
+## 第 5 章 环境配置与运行指南
+
+### 5.1 版本要求
+
+- JDK：8 或 17
+- Maven：3.6+
+- MySQL：8.x
+- Node.js：仅前端若改用 Vue 时需要（本系统前端为原生 HTML/JS，非必需）
+
+### 5.2 数据库导入
+
+```bash
+mysql -u root -p < sql/init.sql
+```
+
+导入后得到数据库 `yanji_zhihui` 及 5 张表、基础测试数据。演示账号：`admin / 123456`。
+
+### 5.3 配置修改
+
+1. 修改 `src/main/resources/application.yml` 中的数据库连接（用户名/密码按本机 MySQL 调整）；
+2. **本地新建** `src/main/resources/application-local.yml`，填入大模型密钥（该文件已被 `.gitignore` 忽略，严禁提交）：
+
+```yaml
+ai:
+  api-key: 你的真实密钥
+  base-url: https://api.deepseek.com
+  model: deepseek-chat
+```
+
+> 不填密钥时，基础 CRUD 与登录等功能仍可正常运行；只有三个 AI 按钮需要有效密钥。
+
+### 5.4 启动命令
+
+```bash
+# 后端（在项目根目录）
+mvn spring-boot:run
+# 或打包后运行
+mvn clean package -DskipTests
+java -jar target/yanji-zhihui-kaoyan-note-1.0.0.jar
+```
+
+后端启动后访问 `http://localhost:8080/login.html`。前端页面放在 `src/main/resources/static/` 下，由 Spring Boot 直接托管，前后端通过 `/api/**` 接口真实联调，无写死假数据。
+
+---
+
+## 第 6 章 系统运行截图
+
+> **说明**：本章须全部使用**系统真实运行截图**，严禁原型图、拼接假截图。每张截图附简短文字说明。以下为截图清单占位，请在系统跑起来后逐项替换为真实截图：
+
+| 序号 | 截图内容 | 文字说明 | 状态 |
+| --- | --- | --- | --- |
+| 图 6-1 | 登录页 | 输入账号密码登录，密码错误有提示 | 待补 |
+| 图 6-2 | 首页工作台 | 登录后直达笔记工作台，展示真实业务数据 | 待补 |
+| 图 6-3 | 科目 / 标签管理 | 新增、编辑、删除科目与标签 | 待补 |
+| 图 6-4 | 笔记列表与多条件筛选 | 按科目、标签组合筛选笔记 | 待补 |
+| 图 6-5 | 笔记详情（AI 解析后） | 展示核心考点、题型、优先级、易错提醒 | 待补 |
+| 图 6-6 | 混淆提示与人工绑定 | AI 文字提示 + 检索笔记 + 绑定成功 | 待补 |
+| 图 6-7 | 人工编辑 AI 字段 | 修正 AI 生成内容并保存成功 | 待补 |
+
+> 老师提示：若本地环境跑不起来项目，截图是得分的重要佐证，请务必保证截图真实、清晰、覆盖上述场景。
