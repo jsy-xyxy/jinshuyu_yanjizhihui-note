@@ -1,0 +1,90 @@
+package com.yanji.zhihui.controller;
+
+import com.yanji.zhihui.common.Result;
+import com.yanji.zhihui.entity.KaoyanNote;
+import com.yanji.zhihui.service.KaoyanNoteService;
+import org.springframework.web.bind.annotation.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** 考研笔记核心控制器：CRUD + 多条件筛选 + 三个 AI 按钮 */
+@RestController
+@RequestMapping("/api/business/note")
+public class KaoyanNoteController {
+
+    private final KaoyanNoteService service;
+
+    public KaoyanNoteController(KaoyanNoteService service) {
+        this.service = service;
+    }
+
+    /** 多条件筛选：subjectId / tagId / keyword 均为可选 */
+    @GetMapping("/list")
+    public Result<List<KaoyanNote>> list(@RequestParam(required = false) Long subjectId,
+                                         @RequestParam(required = false) Long tagId,
+                                         @RequestParam(required = false) String keyword) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("subjectId", subjectId);
+        params.put("tagId", tagId);
+        params.put("keyword", keyword);
+        return Result.ok(service.findByCondition(params));
+    }
+
+    @GetMapping("/detail")
+    public Result<KaoyanNote> detail(@RequestParam Long id) {
+        return Result.ok(service.findById(id));
+    }
+
+    @PostMapping("/add")
+    public Result<?> add(@RequestBody KaoyanNote note) {
+        service.add(note);
+        return Result.ok("笔记保存成功", null);
+    }
+
+    @PostMapping("/update")
+    public Result<?> update(@RequestBody KaoyanNote note) {
+        service.update(note);
+        return Result.ok("笔记修改成功", null);
+    }
+
+    /** 人工编辑全部字段（含 AI 字段，修正幻觉） */
+    @PostMapping("/updateAll")
+    public Result<?> updateAll(@RequestBody KaoyanNote note) {
+        service.updateAll(note);
+        return Result.ok("修改已保存", null);
+    }
+
+    @PostMapping("/delete")
+    public Result<?> delete(@RequestParam Long id) {
+        service.delete(id);
+        return Result.ok("笔记已删除", null);
+    }
+
+    /** 混淆绑定：库内检索候选笔记（排除自身） */
+    @GetMapping("/searchForConfuse")
+    public Result<List<KaoyanNote>> searchForConfuse(@RequestParam(required = false) String keyword,
+                                                     @RequestParam Long excludeId) {
+        return Result.ok(service.searchForConfuse(keyword, excludeId));
+    }
+
+    /* ===== 三个 AI 按钮：只作用于当前笔记 ===== */
+
+    @PostMapping("/ai/analyze")
+    public Result<?> analyze(@RequestParam Long id) {
+        service.analyzeNote(id);
+        return Result.ok("考点解析完成，结果已保存", null);
+    }
+
+    @PostMapping("/ai/mistakeTip")
+    public Result<?> mistakeTip(@RequestParam Long id) {
+        service.generateMistakeTip(id);
+        return Result.ok("易错提醒已生成并保存", null);
+    }
+
+    @PostMapping("/ai/confuseHint")
+    public Result<?> confuseHint(@RequestParam Long id) {
+        service.generateConfuseHint(id);
+        return Result.ok("混淆方向提示已生成并保存", null);
+    }
+}

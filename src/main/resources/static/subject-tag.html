@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>科目与标签管理 —— 研记智汇</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <script>document.addEventListener('DOMContentLoaded', function () { UI.renderTopbar(new URLSearchParams(location.search).get('tab') === 'tag' ? 'tag' : 'subject'); });</script>
+
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>科目与标签管理</h1>
+        <div class="sub">维护考研科目与复习标签，供笔记归类使用</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;display:flex;gap:4px;padding:6px">
+      <button class="btn btn-secondary" id="tabSubject">考研科目</button>
+      <button class="btn btn-secondary" id="tabTag">复习标签</button>
+    </div>
+
+    <!-- 科目面板 -->
+    <div id="panelSubject">
+      <div class="card filterbar">
+        <div class="field grow"><label>科目名称</label><input id="sName" placeholder="如：数据结构"></div>
+        <div class="field grow"><label>描述</label><input id="sDesc" placeholder="选填"></div>
+        <div class="field"><label>排序号</label><input id="sSort" type="number" value="0" style="width:100px"></div>
+        <div class="actions"><button class="btn btn-primary" id="sAdd">新增科目</button></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th style="width:30%">科目名称</th><th style="width:45%">描述</th><th style="width:10%">排序</th><th style="width:15%">操作</th></tr></thead>
+          <tbody id="sBody"></tbody>
+        </table></div>
+        <div id="sEmpty"></div>
+      </div>
+    </div>
+
+    <!-- 标签面板 -->
+    <div id="panelTag" class="hidden">
+      <div class="card filterbar">
+        <div class="field grow"><label>标签名称</label><input id="tName" placeholder="如：高频考点"></div>
+        <div class="field"><label>颜色</label><input id="tColor" type="color" value="#409EFF" style="width:60px;padding:2px;height:36px"></div>
+        <div class="actions"><button class="btn btn-primary" id="tAdd">新增标签</button></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th style="width:30%">标签名称</th><th style="width:40%">示例样式</th><th style="width:30%">操作</th></tr></thead>
+          <tbody id="tBody"></tbody>
+        </table></div>
+        <div id="tEmpty"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    function switchTab(tab) {
+      const isTag = tab === 'tag';
+      document.getElementById('panelSubject').classList.toggle('hidden', isTag);
+      document.getElementById('panelTag').classList.toggle('hidden', !isTag);
+      document.getElementById('tabSubject').className = 'btn ' + (isTag ? 'btn-secondary' : 'btn-primary');
+      document.getElementById('tabTag').className = 'btn ' + (isTag ? 'btn-primary' : 'btn-secondary');
+      history.replaceState(null, '', '/subject-tag.html?tab=' + tab);
+    }
+    document.getElementById('tabSubject').onclick = () => switchTab('subject');
+    document.getElementById('tabTag').onclick = () => switchTab('tag');
+
+    /* ---------- 科目 ---------- */
+    async function loadSubjects() {
+      UI.loading(true, '加载科目…');
+      try {
+        const list = await Api.subjectList();
+        const body = document.getElementById('sBody');
+        body.innerHTML = '';
+        if (!list || !list.length) {
+          document.getElementById('sEmpty').innerHTML = '<div class="empty"><div class="icon">≡</div><p>暂无科目</p><div class="tip">在上方输入名称新增</div></div>';
+          return;
+        }
+        document.getElementById('sEmpty').innerHTML = '';
+        list.forEach(s => {
+          const tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td class="title">' + escapeHtml(s.subjectName) + '</td>' +
+            '<td class="text-sub">' + escapeHtml(s.description || '—') + '</td>' +
+            '<td class="text-sub">' + (s.sortNo == null ? '—' : s.sortNo) + '</td>' +
+            '<td><div class="op"><button class="btn-link" data-es="' + s.id + '">编辑</button>' +
+            '<button class="btn-link danger" data-ds="' + s.id + '">删除</button></div></td>';
+          body.appendChild(tr);
+        });
+        body.querySelectorAll('[data-es]').forEach(b => b.onclick = () => editSubject(list.find(x => x.id == b.getAttribute('data-es'))));
+        body.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => delSubject(b.getAttribute('data-ds')));
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    }
+
+    function clearSubjectForm() {
+      document.getElementById('sName').value = '';
+      document.getElementById('sDesc').value = '';
+      document.getElementById('sSort').value = '0';
+      document.getElementById('sAdd').textContent = '新增科目';
+      document.getElementById('sAdd').dataset.edit = '';
+    }
+
+    function editSubject(s) {
+      document.getElementById('sName').value = s.subjectName;
+      document.getElementById('sDesc').value = s.description || '';
+      document.getElementById('sSort').value = s.sortNo == null ? 0 : s.sortNo;
+      document.getElementById('sAdd').textContent = '保存修改';
+      document.getElementById('sAdd').dataset.edit = s.id;
+    }
+
+    document.getElementById('sAdd').onclick = async () => {
+      const name = document.getElementById('sName').value.trim();
+      if (!name) { UI.toast('请输入科目名称', 'error'); return; }
+      const editId = document.getElementById('sAdd').dataset.edit;
+      const o = { subjectName: name, description: document.getElementById('sDesc').value.trim(), sortNo: parseInt(document.getElementById('sSort').value || '0', 10) };
+      UI.loading(true, '保存中…');
+      try {
+        if (editId) { o.id = editId; await Api.subjectUpdate(o); }
+        else await Api.subjectAdd(o);
+        UI.toast(editId ? '科目已修改' : '科目已新增');
+        clearSubjectForm();
+        await loadSubjects();
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    };
+
+    async function delSubject(id) {
+      if (!await UI.confirm('删除科目', '确认删除该科目？若科目下仍有笔记将无法删除。')) return;
+      UI.loading(true, '删除中…');
+      try { await Api.subjectDelete(id); UI.toast('科目已删除'); await loadSubjects(); }
+      catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    }
+
+    /* ---------- 标签 ---------- */
+    async function loadTags() {
+      UI.loading(true, '加载标签…');
+      try {
+        const list = await Api.tagList();
+        const body = document.getElementById('tBody');
+        body.innerHTML = '';
+        if (!list || !list.length) {
+          document.getElementById('tEmpty').innerHTML = '<div class="empty"><div class="icon">≡</div><p>暂无标签</p><div class="tip">在上方输入名称新增</div></div>';
+          return;
+        }
+        document.getElementById('tEmpty').innerHTML = '';
+        list.forEach(t => {
+          const tr = document.createElement('tr');
+          const color = t.tagColor && /^#[0-9a-fA-F]{6}$/.test(t.tagColor) ? t.tagColor : '#409EFF';
+          tr.innerHTML =
+            '<td class="title">' + escapeHtml(t.tagName) + '</td>' +
+            '<td><span class="tag-chip"><span class="dot" style="background:' + color + '"></span>' + escapeHtml(t.tagName) + '</span></td>' +
+            '<td><div class="op"><button class="btn-link" data-et="' + t.id + '">编辑</button>' +
+            '<button class="btn-link danger" data-dt="' + t.id + '">删除</button></div></td>';
+          body.appendChild(tr);
+        });
+        body.querySelectorAll('[data-et]').forEach(b => b.onclick = () => editTag(list.find(x => x.id == b.getAttribute('data-et'))));
+        body.querySelectorAll('[data-dt]').forEach(b => b.onclick = () => delTag(b.getAttribute('data-dt')));
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    }
+
+    function clearTagForm() {
+      document.getElementById('tName').value = '';
+      document.getElementById('tColor').value = '#409EFF';
+      document.getElementById('tAdd').textContent = '新增标签';
+      document.getElementById('tAdd').dataset.edit = '';
+    }
+    function editTag(t) {
+      document.getElementById('tName').value = t.tagName;
+      const c = t.tagColor && /^#[0-9a-fA-F]{6}$/.test(t.tagColor) ? t.tagColor : '#409EFF';
+      document.getElementById('tColor').value = c;
+      document.getElementById('tAdd').textContent = '保存修改';
+      document.getElementById('tAdd').dataset.edit = t.id;
+    }
+
+    document.getElementById('tAdd').onclick = async () => {
+      const name = document.getElementById('tName').value.trim();
+      if (!name) { UI.toast('请输入标签名称', 'error'); return; }
+      const editId = document.getElementById('tAdd').dataset.edit;
+      const o = { tagName: name, tagColor: document.getElementById('tColor').value };
+      UI.loading(true, '保存中…');
+      try {
+        if (editId) { o.id = editId; await Api.tagUpdate(o); }
+        else await Api.tagAdd(o);
+        UI.toast(editId ? '标签已修改' : '标签已新增');
+        clearTagForm();
+        await loadTags();
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    };
+
+    async function delTag(id) {
+      if (!await UI.confirm('删除标签', '确认删除该标签？')) return;
+      UI.loading(true, '删除中…');
+      try { await Api.tagDelete(id); UI.toast('标签已删除'); await loadTags(); }
+      catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    }
+
+    (async () => {
+      const tab = new URLSearchParams(location.search).get('tab') === 'tag' ? 'tag' : 'subject';
+      switchTab(tab);
+      await loadSubjects();
+      await loadTags();
+    })();
+  </script>
+</body>
+</html>

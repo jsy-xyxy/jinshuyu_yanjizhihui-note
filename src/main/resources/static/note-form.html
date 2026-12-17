@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>编辑笔记 —— 研记智汇</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <script>document.addEventListener('DOMContentLoaded', function () { UI.renderTopbar('note'); });</script>
+
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1 id="pageTitle">新增笔记</h1>
+        <div class="sub"><a href="/index.html">返回工作台</a></div>
+      </div>
+    </div>
+
+    <div class="card form-card">
+      <div class="form-row">
+        <label for="originalText">摘抄原文 <span style="color:var(--danger)">*</span></label>
+        <textarea id="originalText" rows="7" placeholder="粘贴教材段落、真题题干或错题片段"></textarea>
+        <div class="err" id="errOriginal">请输入摘抄原文</div>
+      </div>
+
+      <div class="form-row">
+        <label for="sourceInfo">资料来源</label>
+        <input type="text" id="sourceInfo" placeholder="如：《数据结构》教材 P58 / 2022年408真题 第2题">
+      </div>
+
+      <div class="form-row">
+        <label for="subjectId">所属科目 <span style="color:var(--danger)">*</span></label>
+        <select id="subjectId"><option value="">请选择科目</option></select>
+        <div class="err" id="errSubject">请选择所属科目</div>
+      </div>
+
+      <div class="form-row">
+        <label>复习标签（可多选）</label>
+        <div class="tag-checks" id="tagChecks"></div>
+      </div>
+
+      <!-- 编辑现有笔记时显示：人工修改 AI 字段以修正幻觉 -->
+      <div id="aiEditBox" class="hidden" style="border-top:1px solid var(--border);padding-top:18px;margin-top:6px">
+        <div style="font-size:14px;font-weight:500;margin-bottom:4px">修改智能解析结果</div>
+        <div class="text-faint" style="font-size:12px;margin-bottom:16px">AI 生成内容可能不准确，可在此手动修正后保存</div>
+
+        <div class="form-row">
+          <label for="aiCorePoint">核心考点</label>
+          <textarea id="aiCorePoint" rows="2"></textarea>
+        </div>
+        <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div>
+            <label for="aiExamType">预判题型</label>
+            <select id="aiExamType">
+              <option value="">未设置</option>
+              <option value="选择题">选择题</option>
+              <option value="简答题">简答题</option>
+              <option value="论述题">论述题</option>
+            </select>
+          </div>
+          <div>
+            <label for="aiReviewLevel">复习优先级</label>
+            <select id="aiReviewLevel">
+              <option value="">未设置</option>
+              <option value="必背">必背</option>
+              <option value="熟悉">熟悉</option>
+              <option value="了解">了解</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="aiMistakeTip">易错 &amp; 出题陷阱提醒</label>
+          <textarea id="aiMistakeTip" rows="3"></textarea>
+        </div>
+        <div class="form-row">
+          <label for="aiConfuseHint">潜在混淆知识点方向提示</label>
+          <textarea id="aiConfuseHint" rows="2"></textarea>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" id="saveBtn">保存笔记</button>
+        <button class="btn btn-secondary" id="cancelBtn">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const editId = params.get('id');
+    let tags = [], note = null;
+
+    async function init() {
+      try {
+        [tags] = await Promise.all([Api.tagList()]);
+        const sel = document.getElementById('subjectId');
+        const subjects = await Api.subjectList();
+        subjects.forEach(s => sel.appendChild(new Option(s.subjectName, s.id)));
+
+        const box = document.getElementById('tagChecks');
+        box.innerHTML = tags.map(t =>
+          '<label data-tag="' + t.id + '"><input type="checkbox" value="' + t.id + '">' + escapeHtml(t.tagName) + '</label>'
+        ).join('');
+        box.querySelectorAll('label').forEach(l => {
+          const cb = l.querySelector('input');
+          cb.onchange = () => l.classList.toggle('checked', cb.checked);
+        });
+
+        if (editId) {
+          document.getElementById('pageTitle').textContent = '编辑笔记';
+          document.getElementById('saveBtn').textContent = '保存修改';
+          note = await Api.noteDetail(editId);
+          document.getElementById('originalText').value = note.originalText || '';
+          document.getElementById('sourceInfo').value = note.sourceInfo || '';
+          document.getElementById('subjectId').value = note.subjectId;
+          const selected = (note.tagIds || '').split(',').filter(Boolean);
+          box.querySelectorAll('input[type=checkbox]').forEach(cb => {
+            if (selected.indexOf(cb.value) !== -1) { cb.checked = true; cb.closest('label').classList.add('checked'); }
+          });
+
+          // 展示并填充 AI 字段，允许人工修改
+          document.getElementById('aiEditBox').classList.remove('hidden');
+          document.getElementById('aiCorePoint').value = note.aiCorePoint || '';
+          document.getElementById('aiExamType').value = note.aiExamType || '';
+          document.getElementById('aiReviewLevel').value = note.aiReviewLevel || '';
+          document.getElementById('aiMistakeTip').value = note.aiMistakeTip || '';
+          document.getElementById('aiConfuseHint').value = note.aiConfuseHint || '';
+        }
+      } catch (e) { UI.toast(e.message, 'error'); }
+    }
+
+    document.getElementById('saveBtn').onclick = async () => {
+      const originalText = document.getElementById('originalText').value.trim();
+      const subjectId = document.getElementById('subjectId').value;
+      document.getElementById('errOriginal').classList.toggle('show', !originalText);
+      document.getElementById('errSubject').classList.toggle('show', !subjectId);
+      if (!originalText || !subjectId) return;
+
+      const tagIds = Array.from(document.querySelectorAll('#tagChecks input:checked')).map(cb => cb.value).join(',');
+      const o = {
+        originalText: originalText,
+        sourceInfo: document.getElementById('sourceInfo').value.trim(),
+        subjectId: subjectId,
+        tagIds: tagIds
+      };
+
+      UI.loading(true, '保存中…');
+      try {
+        if (editId) {
+          o.id = editId;
+          // 编辑时把人工修改后的 AI 字段一并写回，修正幻觉
+          o.aiCorePoint = document.getElementById('aiCorePoint').value.trim();
+          o.aiExamType = document.getElementById('aiExamType').value;
+          o.aiReviewLevel = document.getElementById('aiReviewLevel').value;
+          o.aiMistakeTip = document.getElementById('aiMistakeTip').value.trim();
+          o.aiConfuseHint = document.getElementById('aiConfuseHint').value.trim();
+          await Api.noteUpdateAll(o);
+          UI.toast('修改已保存');
+        } else {
+          await Api.noteAdd(o);
+          UI.toast('笔记保存成功');
+        }
+        setTimeout(() => { location.href = '/index.html'; }, 400);
+      } catch (e) { UI.toast(e.message, 'error'); UI.loading(false); }
+    };
+
+    document.getElementById('cancelBtn').onclick = () => { location.href = '/index.html'; };
+
+    init();
+  </script>
+</body>
+</html>

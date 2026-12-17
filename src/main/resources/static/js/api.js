@@ -1,0 +1,178 @@
+/* ============================================================
+   研记智汇 —— 公共请求与交互封装
+   - 统一调用后端 /api 接口，数据全部来自服务端，无写死假数据
+   - 未登录（401）自动跳转登录页
+   - 统一 toast 成功/失败反馈、确认弹窗、全局 loading
+   ============================================================ */
+
+const Api = {
+  /** 通用请求：method/url/body，返回 Promise<data>；失败抛 Error(msg) */
+  async request(method, url, body) {
+    const opt = { method: method, headers: {}, credentials: 'same-origin' };
+    if (body !== undefined) {
+      opt.headers['Content-Type'] = 'application/json;charset=UTF-8';
+      opt.body = JSON.stringify(body);
+    }
+    let resp;
+    try {
+      resp = await fetch(url, opt);
+    } catch (e) {
+      throw new Error('无法连接服务器，请检查后端是否已启动');
+    }
+    if (resp.status === 401) {
+      location.href = '/login.html';
+      throw new Error('未登录');
+    }
+    let json;
+    try {
+      json = await resp.json();
+    } catch (e) {
+      throw new Error('服务器返回格式异常');
+    }
+    if (json.code === 401) {
+      location.href = '/login.html';
+      throw new Error('未登录');
+    }
+    if (json.code !== 200) {
+      throw new Error(json.msg || '操作失败');
+    }
+    return json.data;
+  },
+
+  get(url)    { return this.request('GET', url); },
+  post(url, b) { return this.request('POST', url, b === undefined ? {} : b); },
+
+  /* ---------- 业务接口快捷方法 ---------- */
+  login(username, password) { return this.post('/api/auth/login', { username, password }); },
+  logout()                  { return this.post('/api/auth/logout'); },
+
+  subjectList()    { return this.get('/api/business/subject/list'); },
+  subjectAdd(o)    { return this.post('/api/business/subject/add', o); },
+  subjectUpdate(o) { return this.post('/api/business/subject/update', o); },
+  subjectDelete(id){ return this.post('/api/business/subject/delete?id=' + id); },
+
+  tagList()        { return this.get('/api/business/tag/list'); },
+  tagAdd(o)        { return this.post('/api/business/tag/add', o); },
+  tagUpdate(o)     { return this.post('/api/business/tag/update', o); },
+  tagDelete(id)    { return this.post('/api/business/tag/delete?id=' + id); },
+
+  noteList(params) {
+    const q = new URLSearchParams();
+    if (params.subjectId) q.set('subjectId', params.subjectId);
+    if (params.tagId) q.set('tagId', params.tagId);
+    if (params.keyword) q.set('keyword', params.keyword);
+    return this.get('/api/business/note/list?' + q.toString());
+  },
+  noteDetail(id)   { return this.get('/api/business/note/detail?id=' + id); },
+  noteAdd(o)       { return this.post('/api/business/note/add', o); },
+  noteUpdate(o)    { return this.post('/api/business/note/update', o); },
+  noteUpdateAll(o) { return this.post('/api/business/note/updateAll', o); },
+  noteDelete(id)   { return this.post('/api/business/note/delete?id=' + id); },
+  noteSearch(keyword, excludeId) {
+    const q = new URLSearchParams();
+    if (keyword) q.set('keyword', keyword);
+    q.set('excludeId', excludeId);
+    return this.get('/api/business/note/searchForConfuse?' + q.toString());
+  },
+
+  aiAnalyze(id)    { return this.post('/api/business/note/ai/analyze?id=' + id); },
+  aiMistakeTip(id) { return this.post('/api/business/note/ai/mistakeTip?id=' + id); },
+  aiConfuseHint(id){ return this.post('/api/business/note/ai/confuseHint?id=' + id); },
+
+  relationList(noteId) { return this.get('/api/business/relation/list?noteId=' + noteId); },
+  relationBind(a, b)   { return this.post('/api/business/relation/bind?noteIdA=' + a + '&noteIdB=' + b); },
+  relationUnbind(a, b) { return this.post('/api/business/relation/unbind?noteIdA=' + a + '&noteIdB=' + b); }
+};
+
+/* ============================================================
+   交互反馈组件
+   ============================================================ */
+const UI = {
+  _ensureToastWrap() {
+    let wrap = document.querySelector('.toast-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'toast-wrap';
+      document.body.appendChild(wrap);
+    }
+    return wrap;
+  },
+
+  /** 成功/失败提示，type: 'success' | 'error' */
+  toast(msg, type) {
+    type = type || 'success';
+    const el = document.createElement('div');
+    el.className = 'toast' + (type === 'error' ? ' error' : '');
+    el.textContent = msg;
+    this._ensureToastWrap().appendChild(el);
+    setTimeout(() => { el.remove(); }, 3200);
+  },
+
+  loading(show, text) {
+    let mask = document.querySelector('.loading-mask');
+    if (!mask) {
+      mask = document.createElement('div');
+      mask.className = 'loading-mask';
+      mask.innerHTML = '<div class="loading-box"><span class="spinner"></span><span class="txt">处理中…</span></div>';
+      document.body.appendChild(mask);
+    }
+    mask.querySelector('.txt').textContent = text || '处理中…';
+    mask.classList.toggle('show', !!show);
+  },
+
+  /** 确认弹窗：返回 Promise<boolean> */
+  confirm(title, message) {
+    return new Promise(resolve => {
+      let mask = document.createElement('div');
+      mask.className = 'modal-mask';
+      mask.innerHTML =
+        '<div class="modal">' +
+        '<h3>' + escapeHtml(title) + '</h3>' +
+        '<p>' + escapeHtml(message) + '</p>' +
+        '<div class="actions">' +
+          '<button class="btn btn-secondary" data-no>取消</button>' +
+          '<button class="btn btn-danger" data-yes>确认</button>' +
+        '</div></div>';
+      document.body.appendChild(mask);
+      mask.classList.add('show');
+      const done = v => { mask.remove(); resolve(v); };
+      mask.querySelector('[data-no]').onclick = () => done(false);
+      mask.querySelector('[data-yes]').onclick = () => done(true);
+      mask.onclick = e => { if (e.target === mask) done(false); };
+    });
+  },
+
+  /** 渲染顶部导航。active: note | subject | tag */
+  renderTopbar(active, realName) {
+    const name = realName || sessionStorage.getItem('realName') || '管理员';
+    const bar = document.createElement('div');
+    bar.className = 'topbar';
+    bar.innerHTML =
+      '<div class="brand">研记智汇<small>考研考点智能摘抄整理系统</small></div>' +
+      '<nav>' +
+        '<a href="/index.html" data-k="note">笔记工作台</a>' +
+        '<a href="/subject-tag.html" data-k="subject">科目管理</a>' +
+        '<a href="/subject-tag.html" data-k="tag">标签管理</a>' +
+      '</nav>' +
+      '<div class="user"><span>' + escapeHtml(name) + '</span>' +
+      '<button id="logoutBtn">退出登录</button></div>';
+    document.body.insertBefore(bar, document.body.firstChild);
+    if (active) {
+      const a = bar.querySelector('a[data-k="' + active + '"]');
+      if (a) a.classList.add('active');
+    }
+    bar.querySelector('#logoutBtn').onclick = async () => {
+      try { await Api.logout(); } catch (e) { /* 退出即使失败也清空本地状态 */ }
+      sessionStorage.clear();
+      location.href = '/login.html';
+    };
+  }
+};
+
+/** HTML 转义，防止原文中的尖括号破坏页面 */
+function escapeHtml(s) {
+  if (s === null || s === undefined) return '';
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
