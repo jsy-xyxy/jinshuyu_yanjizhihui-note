@@ -1,0 +1,43 @@
+package com.yanji.zhihui.controller;
+
+import com.yanji.zhihui.common.Result;
+import com.yanji.zhihui.entity.KaoyanSubject;
+import com.yanji.zhihui.service.KaoyanSubjectService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/** 考研科目管理控制器 */
+@RestController
+@RequestMapping("/api/business/subject")
+public class KaoyanSubjectController {
+
+    private final KaoyanSubjectService service;
+
+    public KaoyanSubjectController(KaoyanSubjectService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/list")
+    public Result<List<KaoyanSubject>> list() {
+        return Result.ok(service.listAll());
+    }
+
+    @PostMapping("/add")
+    public Result<?> add(@RequestBody KaoyanSubject subject) {
+        service.add(subject);
+        return Result.ok("新增科目成功", null);
+    }
+
+    @PostMapping("/update")
+    public Result<?> update(@RequestBody KaoyanSubject subject) {
+        service.update(subject);
+        return Result.ok("修改科目成功", null);
+    }
+
+    @PostMapping("/delete")
+    public Result<?> delete(@RequestParam Long id) {
+        service.delete(id);
+        return Result.ok("删除科目成功", null);
+    }
+}
