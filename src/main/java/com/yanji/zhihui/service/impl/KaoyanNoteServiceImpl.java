@@ -128,7 +128,7 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
 
         // 复习闭环：解析出优先级后自动排下次复习时间（必背1天/熟悉3天/了解7天）
         if (gotLevel) {
-            note.setNextReviewTime(calcNextReview(reviewLevel, note.getMasteryStatus()));
+            note.setNextReviewTime(calcNextReview(note));
             mapper.updateReviewSchedule(note);
         }
     }
@@ -228,7 +228,9 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         // 校验掌握度取值，非法值归一为「巩固中」
         String status = normalizeMastery(masteryStatus);
         note.setMasteryStatus(status);
-        note.setNextReviewTime(calcNextReview(note.getAiReviewLevel(), status));
+        // 本次复习算作新一轮，供间隔算法计算增长指数；SQL 中 review_count 同步 +1
+        note.setReviewCount((note.getReviewCount() == null ? 0 : note.getReviewCount()) + 1);
+        note.setNextReviewTime(calcNextReview(note));
         mapper.updateReview(note);
     }
 
@@ -242,23 +244,36 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
     }
 
     /**
-     * 计算下次复习间隔：基础间隔由 AI 优先级决定，掌握度做系数修正。
-     * 必背=1天 / 熟悉=3天 / 了解=7天；
-     * 已掌握×2（拉长），巩固中×1，未掌握×0.5（加密）。
+     * 间隔重复调度算法（借鉴艾宾浩斯遗忘曲线与 SM-2 的简化思想）：
+     * 1. 基础间隔由 AI 优先级决定：必背 1 天 / 熟悉 3 天 / 了解 7 天；
+     * 2. 每成功复习一次，间隔按增长因子指数放大：interval = base × growth^reviewCount；
+     * 3. 增长因子由掌握度决定：已掌握 2.2、巩固中 1.6、未掌握 0.6 且清零累积重新加密；
+     * 4. 封顶 60 天，避免间隔过长导致完全遗忘；最短 0.5 天。
+     *
+     * 相比固定间隔，这体现了「记得越牢、复习越稀疏；没记住就加密」的记忆规律，
+     * 也是本系统除 AI 能力之外的一个可讲解的真实算法点。
      */
-    private static Date calcNextReview(String reviewLevel, String masteryStatus) {
+    private static Date calcNextReview(KaoyanNote note) {
+        String level = note.getAiReviewLevel() == null ? "" : note.getAiReviewLevel();
         int baseDays;
-        String level = reviewLevel == null ? "" : reviewLevel;
         if (level.contains("必背")) baseDays = 1;
         else if (level.contains("熟悉")) baseDays = 3;
-        else baseDays = 7; // 了解 或未解析，给最长间隔
+        else baseDays = 7; // 了解 或未解析，给最长基础间隔
 
-        double factor = 1.0;
-        String mastery = masteryStatus == null ? "" : masteryStatus;
-        if (mastery.contains("已掌握")) factor = 2.0;
-        else if (mastery.contains("未掌握")) factor = 0.5;
+        String mastery = note.getMasteryStatus() == null ? "" : note.getMasteryStatus();
+        int repetitions = note.getReviewCount() == null ? 0 : note.getReviewCount();
+        double growth;
+        if (mastery.contains("未")) {
+            growth = 0.6;
+            repetitions = 0;      // 没记住：清零累积，回到短间隔重新加密
+        } else if (mastery.contains("已掌握")) {
+            growth = 2.2;         // 记得牢：间隔快速拉长
+        } else {
+            growth = 1.6;         // 巩固中或未设置：温和增长
+        }
 
-        long millis = Math.round(baseDays * factor * 24 * 60 * 60 * 1000);
-        return new Date(System.currentTimeMillis() + millis);
+        double days = baseDays * Math.pow(growth, repetitions);
+        days = Math.max(0.5, Math.min(60, days)); // 最短半天、最长 60 天
+        return new Date(System.currentTimeMillis() + Math.round(days * 24 * 60 * 60 * 1000));
     }
 }
