@@ -187,7 +187,7 @@ flowchart TB
 
 - 笔记与标签是多对多关系，但为遵守「共 5 张表」约束，采用 `tag_ids`（逗号分隔）存储，查询用 `FIND_IN_SET`，用 `GROUP_CONCAT` 聚合展示标签名。这是本系统在表数量硬约束下的取舍。
 - `ai_core_point / ai_exam_type / ai_review_level / ai_mistake_tip / ai_confuse_hint` 五个字段全部落库，且允许人工 UPDATE，解决「AI 输出只显示不落库」和「模型幻觉无法修正」两个扣分点。
-- **幻觉治理**：`ai_core_point_orig / ai_exam_type_orig / ai_review_level_orig / ai_mistake_tip_orig` 保存 AI 原始输出快照，人工编辑只改 current 值；后端 `fillCorrectionFlags` 比对两者生成校正标记，前端展示对照。
+- **幻觉治理**：`ai_core_point_orig / ai_exam_type_orig / ai_review_level_orig / ai_mistake_tip_orig` 保存 AI 原始输出快照，人工编辑只改 current 值；后端 `fillCorrectionFlags` 比对两者生成校正标记，前端展示对照。关键正确性保证：三个 AI 按钮调用 `updateAiGenerated` 时**只传入本次生成字段**（而非整条笔记），避免把其它字段的人工校正值错误写回 `_orig` 快照、抹掉校正标记；按钮1 解析不出任何字段时明确报错，不会静默覆盖。
 - **复习闭环**：`mastery_status`（掌握度）、`last_review_time`、`next_review_time`、`review_count` 四个字段支持由 AI 优先级驱动的复习排期，全部加在 `kaoyan_note` 表内，**未新增第 6 张表**。
 
 ### 4.2 核心代码片段

@@ -103,7 +103,7 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         String userPrompt = "请分析以下考研笔记：\n摘抄原文：" + note.getOriginalText()
                 + "\n资料来源：" + note.getSourceInfo();
 
-        String result = aiClient.chat(systemPrompt, userPrompt);
+        String result = stripCodeFence(aiClient.chat(systemPrompt, userPrompt));
         // 宽松解析：兼容全角/半角冒号、"核心考点"、行首序号、markdown 加粗等模型常见输出变体
         boolean gotCore = false, gotType = false, gotLevel = false;
         String corePoint = null, examType = null, reviewLevel = null;
@@ -120,14 +120,23 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
                 reviewLevel = normalizeReviewLevel(value); gotLevel = true;
             }
         }
-        // 只有解析到内容才覆盖，避免模型格式跑偏时把已有数据清空
-        if (gotCore) note.setAiCorePoint(corePoint);
-        if (gotType) note.setAiExamType(examType);
-        if (gotLevel) note.setAiReviewLevel(reviewLevel);
-        mapper.updateAiGenerated(note); // AI 结果 + 原判快照同时落库
+        // 三项都没解析到：明确报错，避免按钮点了没反应被误认为故障
+        if (!gotCore && !gotType && !gotLevel) {
+            throw new IllegalStateException("大模型返回内容无法解析，请稍后重试");
+        }
+        // 关键：只把本次真正生成并解析成功的字段交给 updateAiGenerated，
+        // 绝不能把从数据库读出的完整 note（含其它字段当前值）传进去，
+        // 否则会把其它字段的人工校正值错误写回 ai_*_orig 原判快照，抹掉幻觉治理对照。
+        KaoyanNote generated = new KaoyanNote();
+        generated.setId(noteId);
+        if (gotCore) generated.setAiCorePoint(corePoint);
+        if (gotType) generated.setAiExamType(examType);
+        if (gotLevel) generated.setAiReviewLevel(reviewLevel);
+        mapper.updateAiGenerated(generated); // 仅本次字段：AI 结果 + 原判快照同时落库
 
         // 复习闭环：解析出优先级后自动排下次复习时间（必背1天/熟悉3天/了解7天）
         if (gotLevel) {
+            note.setAiReviewLevel(reviewLevel); // 用本次新解析的优先级参与排期计算
             note.setNextReviewTime(calcNextReview(note));
             mapper.updateReviewSchedule(note);
         }
@@ -145,9 +154,12 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
                 + "用简洁中文分条列出，不要超过200字。";
         String userPrompt = "知识点摘抄：" + note.getOriginalText();
 
-        String result = aiClient.chat(systemPrompt, userPrompt);
-        note.setAiMistakeTip(result);
-        mapper.updateAiGenerated(note); // AI 结果 + 原判快照同时落库
+        String result = stripCodeFence(aiClient.chat(systemPrompt, userPrompt));
+        // 只更新本次字段的 current 与 orig 快照，避免污染其它字段的人工校正对照
+        KaoyanNote generated = new KaoyanNote();
+        generated.setId(noteId);
+        generated.setAiMistakeTip(result);
+        mapper.updateAiGenerated(generated);
     }
 
     /** 按钮3：潜在混淆知识点方向提示，落库到 ai_confuse_hint（仅文字，人做最终绑定） */
@@ -164,12 +176,35 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         String userPrompt = "本笔记原文：" + note.getOriginalText()
                 + "\n已提炼核心考点：" + (note.getAiCorePoint() == null ? "无" : note.getAiCorePoint());
 
-        String result = aiClient.chat(systemPrompt, userPrompt);
-        note.setAiConfuseHint(result);
-        mapper.updateAiFields(note); // AI 结果落库
+        String result = stripCodeFence(aiClient.chat(systemPrompt, userPrompt));
+        // 与其它两个按钮一致：只更新本次字段，避免误覆盖其它字段
+        KaoyanNote generated = new KaoyanNote();
+        generated.setId(noteId);
+        generated.setAiConfuseHint(result);
+        mapper.updateAiFields(generated); // AI 结果落库
     }
 
     /* ========== AI 输出清洗辅助方法 ========== */
+
+    /**
+     * 去掉模型常见的 markdown 代码围栏包裹，例如 ```markdown ... ```。
+     * 部分模型会把整段回答放进代码块，直接落库会在前端显示多余的 ``` 字样。
+     */
+    private static String stripCodeFence(String text) {
+        if (text == null) return "";
+        String s = text.trim();
+        if (s.startsWith("```")) {
+            int firstLineEnd = s.indexOf('\n');
+            if (firstLineEnd > 0) {
+                s = s.substring(firstLineEnd + 1); // 去掉首行 ```语言标记
+            }
+            int fenceEnd = s.lastIndexOf("```");
+            if (fenceEnd >= 0) {
+                s = s.substring(0, fenceEnd);      // 去掉结尾 ```
+            }
+        }
+        return s.trim();
+    }
 
     /** 去掉行首序号、markdown 加粗符号、列表符号 */
     private static String stripDecoration(String raw) {
