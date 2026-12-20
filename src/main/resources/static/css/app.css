@@ -457,3 +457,16 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 .recite-nav { display: flex; gap: 12px; margin-top: 12px; }
 .recite-nav .btn { flex: 1; }
 .flip-inner.no-anim { transition: none; }
+
+/* ---------- 卡片头工具栏（标题 + 主操作按钮） ---------- */
+.card-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 4px 14px; border-bottom: 1px solid var(--border); margin-bottom: 4px;
+}
+.card-toolbar .toolbar-title { font-size: 15px; font-weight: 600; }
+
+/* ---------- 表单弹窗（复用 modal 骨架，内嵌表单字段） ---------- */
+.modal .field { display: block; margin-bottom: 14px; }
+.modal .field label { display: block; font-size: 13px; color: var(--text-sub); margin-bottom: 6px; }
+.modal .field input { width: 100%; }
+.modal .req { color: #C0392B; }
