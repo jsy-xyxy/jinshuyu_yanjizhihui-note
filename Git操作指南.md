@@ -1,11 +1,11 @@
 # Git 操作与提交指南 —— 研记智汇
 
-> 本仓库已完成本地初始化与八个阶段的分阶段提交，工作区干净，可直接推送到 Gitee/GitHub。
+> 本仓库已完成本地初始化与十六个阶段的分阶段提交，工作区干净，可直接推送到 Gitee/GitHub。
 
 ## 一、当前仓库状态
 
 - **本地仓库**：已初始化，分支 `main`
-- **提交历史**：9 个阶段提交，符合轨道B"分阶段多次 commit，保留完整演进记录"要求：
+- **提交历史**：16 个阶段提交，符合轨道B"分阶段多次 commit，保留完整演进记录"要求：
 
 | 阶段 | commit | 内容 |
 | --- | --- | --- |
@@ -17,10 +17,17 @@
 | commit6 | `987e85e` | 4 项创新点：AI 优先级复习闭环、幻觉治理可视化、混淆图谱、卡片导出 |
 | commit7 | `de9833f` | 答辩准备：README 竞品调研与开发流程、答辩代码讲解稿 |
 | commit8 | `acbec3c` | 复习排期升级为间隔重复算法，同步文档与首页文案 |
-| commit9 | 见 `git log` | 补齐 7 张真实运行截图，修正 SQL 导入字符集说明 |
+| commit9 | `089ad04` | 补齐 7 张真实运行截图，修正 SQL 导入字符集说明 |
+| commit10 | `382c62d` | 修复 AI 调用污染原判快照 bug，增强返回清洗与失败提示 |
+| commit11 | `26a2287` | 新增一键启动.bat：双击完成导库+启动+开浏览器 |
+| commit12 | `04f7e5d` | 零配置启动：预编译包秒启动 + 自动探测数据库密码 + 桌面图标 |
+| commit13 | `ae2b297` | 新增 2 个创新点：混淆概念对比阅读 + 间隔重复排期可视化 |
+| commit14 | `549e5dc` | 补齐对比页/排期曲线 2 张真实截图，README 扩至 9 张 |
+| commit15 | `2f2533d` | 新增一键打包.bat，自动排除缓存生成规范交付 zip |
+| commit16 | `47f0d9b` | 新增创新点：背诵模式翻面卡片，掌握度反馈联动复习排期 |
 
-- **已跟踪文件**：58 个（含 7 张真实截图），无密钥文件、无编译缓存
-- **.gitignore** 已排除：`target/`、`node_modules/`、`dist/`、`.idea/`、`application-local.yml`
+- **已跟踪文件**：67 个（含 11 张真实截图），无密钥文件、无编译缓存
+- **.gitignore** 已排除：`target/`、`node_modules/`、`dist/`、`.idea/`、`application-local.yml`、`app.jar`、`*.miora`
 
 ---
 
@@ -96,7 +103,7 @@ git push -u origin main
 - ✅ **分阶段做了 9 次 commit**（这是核心，已满足）
 - ✅ 保留了完整演进记录
 
-关于 push：由于本地已完成全部分阶段提交，推送时会一次性把 9 个 commit 推上去。这里的关键区分是——**"分阶段 commit"已满足**，老师核验时看的是 commit 历史（已具备 9 阶段演进）。如果老师强调 push 也要分次，你可以：
+关于 push：由于本地已完成全部分阶段提交，推送时会一次性把 16 个 commit 推上去。这里的关键区分是——**"分阶段 commit"已满足**，老师核验时看的是 commit 历史（已具备 16 阶段演进）。如果老师强调 push 也要分次，你可以：
 
 ```bash
 # 只推第1个commit
@@ -144,6 +151,9 @@ rm -rf target .idea node_modules dist
 ├── sql/init.sql              # 建表 + 测试数据（根目录）
 ├── pom.xml
 ├── src/                      # 完整源码（后端 + 前端 static）
+├── app.jar                   # 预编译运行包（老师解压双击秒启动）
+├── 一键启动.bat / 创建桌面图标.bat / 一键打包.bat
+├── screenshots/              # 11 张真实运行截图
 ├── README.md                 # 首页含 Git 仓库链接
 ├── 启动指南.md
 ├── 答辩代码讲解稿.md          # 抽问与现场微调速查
@@ -160,6 +170,6 @@ rm -rf target .idea node_modules dist
 - [ ] SQL 脚本在压缩包根目录（建表 + 测试数据）
 - [ ] README 首页写明 Git 仓库链接、姓名、学号、轨道B申报
 - [ ] Gitee/GitHub 仓库公开或已添加老师为协作者
-- [x] README 第 6 章已补 7 张**真实运行截图**（真实 Spring Boot + MySQL 环境渲染，禁用假图）
-- [ ] Git 9 阶段 commit 记录可见
+- [x] README 第 6 章已有 11 张**真实运行截图**（真实 Spring Boot + MySQL 环境渲染，禁用假图）
+- [ ] Git 16 阶段 commit 记录可见
 - [ ] application-local.yml（含密钥）未提交、不在压缩包内
