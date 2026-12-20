@@ -21,6 +21,7 @@
       <div class="form-row">
         <label for="originalText">摘抄原文 <span style="color:var(--danger)">*</span></label>
         <textarea id="originalText" rows="7" placeholder="粘贴教材段落、真题题干或错题片段"></textarea>
+        <div class="text-sub" id="charCount" style="font-size:12px;margin-top:4px;text-align:right">0 字</div>
         <div class="err" id="errOriginal">请输入摘抄原文</div>
       </div>
 
@@ -91,6 +92,19 @@
     const params = new URLSearchParams(location.search);
     const editId = params.get('id');
     let tags = [], note = null;
+    // 小功能：原文字数统计 + 未保存离开保护（对比初始回显值，未改动不打扰）
+    let initText = '', saved = false;
+    document.addEventListener('DOMContentLoaded', () => {
+      const ta = document.getElementById('originalText');
+      const cc = document.getElementById('charCount');
+      const sync = () => { cc.textContent = ta.value.length + ' 字'; };
+      ta.addEventListener('input', sync);
+      setTimeout(sync, 300); // 编辑模式回显后同步一次
+    });
+    window.addEventListener('beforeunload', e => {
+      const cur = document.getElementById('originalText').value;
+      if (!saved && cur.trim() && cur !== initText) { e.preventDefault(); e.returnValue = ''; }
+    });
 
     async function init() {
       try {
@@ -113,6 +127,7 @@
           document.getElementById('saveBtn').textContent = '保存修改';
           note = await Api.noteDetail(editId);
           document.getElementById('originalText').value = note.originalText || '';
+          initText = document.getElementById('originalText').value; // 记录回显值，未改动离开不提示
           document.getElementById('sourceInfo').value = note.sourceInfo || '';
           document.getElementById('subjectId').value = note.subjectId;
           const selected = (note.tagIds || '').split(',').filter(Boolean);
@@ -162,7 +177,7 @@
           await Api.noteAdd(o);
           UI.toast('笔记保存成功');
         }
-        setTimeout(() => { location.href = '/index.html'; }, 400);
+        setTimeout(() => { saved = true; location.href = '/index.html'; }, 400);
       } catch (e) { UI.toast(e.message, 'error'); UI.loading(false); }
     };
 

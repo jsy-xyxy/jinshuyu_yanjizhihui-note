@@ -474,6 +474,18 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 /* ---------- 列表表格列宽保护（防止窄列被压成竖排） ---------- */
 table.data { table-layout: fixed; word-wrap: break-word; }
 table.data td { overflow-wrap: break-word; }
+table.data th { white-space: nowrap; }
 table.data td.time { font-size: 13px; white-space: nowrap; color: var(--text-sub); }
 table.data tr.row-link { cursor: pointer; }
+/* 列表内点击筛选联动 */
+.subj-cell { cursor: pointer; }
+.subj-cell:hover { color: #2C5282; text-decoration: underline; }
+.tag-chip[data-ft] { cursor: pointer; }
+.tag-chip[data-ft]:hover { border-color: #2C5282; color: #2C5282; }
+/* 排期到期标记 */
+.due-flag {
+  display: inline-block; margin-left: 6px; padding: 0 6px;
+  border-radius: 8px; font-size: 11px; line-height: 1.7;
+  color: #C0392B; background: #FDECEA; white-space: nowrap;
+}
 .tag-chip, .level-tag, .mastery-tag, .badge { white-space: nowrap; }

@@ -65,15 +65,18 @@
 
     <!-- 列表 -->
     <div class="card">
+      <div class="card-toolbar" style="padding:4px 4px 12px">
+        <div class="toolbar-title">笔记列表 <span class="text-sub" id="listStat" style="font-size:13px;font-weight:400"></span></div>
+      </div>
       <div class="table-wrap">
         <table class="data">
           <thead>
             <tr>
-              <th style="width:37%">摘抄原文</th>
+              <th style="width:36%">摘抄原文</th>
               <th style="width:12%">所属科目</th>
               <th style="width:13%">标签</th>
               <th style="width:14%">核心考点</th>
-              <th style="width:6%">优先级</th>
+              <th style="width:7%">优先级</th>
               <th style="width:7%">掌握度</th>
               <th style="width:11%">录入时间</th>
             </tr>
@@ -190,6 +193,10 @@
           return;
         }
         empty.innerHTML = '';
+        // 小功能：列表统计（总数 + 必背数 + 已掌握数）
+        const mustCnt = list.filter(n => n.aiReviewLevel === '必背').length;
+        const doneCnt = list.filter(n => n.masteryStatus === '已掌握').length;
+        document.getElementById('listStat').textContent = '共 ' + list.length + ' 条 · 必背 ' + mustCnt + ' 条 · 已掌握 ' + doneCnt + ' 条';
         const tagMap = {};
         tags.forEach(t => tagMap[t.id] = t);
         list.forEach(n => {
@@ -200,19 +207,38 @@
             const t = tagMap[id];
             if (!t) return '';
             const color = t.tagColor && /^#[0-9a-fA-F]{6}$/.test(t.tagColor) ? t.tagColor : '#98a2b0';
-            return '<span class="tag-chip"><span class="dot" style="background:' + color + '"></span>' + escapeHtml(t.tagName) + '</span>';
+            return '<span class="tag-chip" data-ft="' + t.id + '"><span class="dot" style="background:' + color + '"></span>' + escapeHtml(t.tagName) + '</span>';
           }).join('');
+          // 小功能：有排期且已到期（今天之内）的笔记标红提醒
+          let dueFlag = '';
+          if (n.nextReviewTime) {
+            const due = new Date(n.nextReviewTime);
+            const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+            if (due <= endOfToday) dueFlag = '<span class="due-flag">待复习</span>';
+          }
           tr.innerHTML =
             '<td title="' + escapeHtml(excerpt) + '"><a class="title" href="/note-detail.html?id=' + n.id + '">' + escapeHtml(excerpt.slice(0, 60)) + (excerpt.length > 60 ? '…' : '') + '</a>' +
               '<span class="excerpt">' + escapeHtml(n.sourceInfo || '未填写来源') + '</span></td>' +
-            '<td>' + escapeHtml(n.subjectName || '—') + '</td>' +
+            '<td class="subj-cell" data-fs="' + (n.subjectId || '') + '">' + escapeHtml(n.subjectName || '—') + '</td>' +
             '<td>' + (tagHtml || '<span class="text-faint">—</span>') + '</td>' +
             '<td>' + (n.aiCorePoint ? escapeHtml(n.aiCorePoint.slice(0, 40)) : '<span class="text-faint">未解析</span>') + '</td>' +
             '<td>' + levelTag(n.aiReviewLevel) + '</td>' +
-            '<td>' + masteryTag(n.masteryStatus) + '</td>' +
+            '<td>' + masteryTag(n.masteryStatus) + dueFlag + '</td>' +
             '<td class="time" title="' + escapeHtml(String(n.createTime || '').replace('T', ' ')) + '">' + escapeHtml(fmtTime(n.createTime)) + '</td>';
           // 小细节：整行可点击进入详情，不必精确点中标题链接
           tr.addEventListener('click', () => { location.href = '/note-detail.html?id=' + n.id; });
+          // 小功能：点科目/标签直接套用为筛选条件（不触发行跳转）
+          const subjCell = tr.querySelector('.subj-cell');
+          if (subjCell && n.subjectId) subjCell.onclick = e => {
+            e.stopPropagation();
+            document.getElementById('fSubject').value = n.subjectId;
+            loadNotes();
+          };
+          tr.querySelectorAll('[data-ft]').forEach(el => el.onclick = e => {
+            e.stopPropagation();
+            document.getElementById('fTag').value = el.getAttribute('data-ft');
+            loadNotes();
+          });
           body.appendChild(tr);
         });
       } catch (e) {
