@@ -316,8 +316,12 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         return 7;
     }
 
-    /** 间隔核心公式：与 calcNextReview、previewReviewPlan 共用，保证排期与预测曲线一致 */
-    private static double intervalDays(int baseDays, String mastery, int repetitions) {
+    @Override
+    public String ocrExtract(String imageDataUrl) {
+        return aiClient.chatVision("你是考研笔记的文字录入助手，只负责忠实转写图片中的文字。", imageDataUrl);
+    }
+
+    /** 间隔核心公式：与 calcNextReview、previewReviewPlan 共用，保证排期与预测曲线一致 */    private static double intervalDays(int baseDays, String mastery, int repetitions) {
         double growth;
         int reps = repetitions;
         if (mastery != null && mastery.contains("未")) {

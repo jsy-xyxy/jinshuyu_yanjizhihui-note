@@ -30,6 +30,10 @@ public class AiClient {
     @Value("${ai.model:deepseek-chat}")
     private String model;
 
+    /** 视觉模型（拍照 OCR 用），如 qwen-vl-plus / glm-4v-flash */
+    @Value("${ai.vision-model:}")
+    private String visionModel;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /** 连接 5 秒 / 读取 30 秒超时，避免网络异常时请求挂起 */
@@ -44,12 +48,7 @@ public class AiClient {
 
     /** 调用大模型，返回文本内容 */
     public String chat(String systemPrompt, String userPrompt) {
-        if (apiKey == null || apiKey.trim().isEmpty()
-                || apiKey.startsWith("你的") || apiKey.contains("填写")) {
-            throw new IllegalStateException("尚未配置大模型密钥，请在 application-local.yml 中填写 ai.api-key 后重启");
-        }
-        String url = baseUrl + "/chat/completions";
-
+        requireApiKey();
         Map<String, Object> msgSystem = new HashMap<>();
         msgSystem.put("role", "system");
         msgSystem.put("content", systemPrompt);
@@ -62,6 +61,54 @@ public class AiClient {
         body.put("model", model);
         body.put("messages", java.util.Arrays.asList(msgSystem, msgUser));
         body.put("temperature", 0.3);
+        return doChat(body);
+    }
+
+    /** 视觉调用：图片（dataURL）+ 提示词，用于拍照/粘贴 OCR */
+    public String chatVision(String systemPrompt, String imageDataUrl) {
+        requireApiKey();
+        if (visionModel == null || visionModel.trim().isEmpty()) {
+            throw new IllegalStateException("OCR 需要视觉模型：请在 application-local.yml 配置 ai.vision-model（如 qwen-vl-plus、glm-4v-flash）");
+        }
+        if (imageDataUrl == null || !imageDataUrl.startsWith("data:image/")) {
+            throw new IllegalStateException("图片格式无效，请上传 png/jpg 图片");
+        }
+        if (imageDataUrl.length() > 4 * 1024 * 1024) {
+            throw new IllegalStateException("图片过大，请控制在 3MB 以内");
+        }
+        Map<String, Object> msgSystem = new HashMap<>();
+        msgSystem.put("role", "system");
+        msgSystem.put("content", systemPrompt);
+
+        Map<String, Object> textPart = new HashMap<>();
+        textPart.put("type", "text");
+        textPart.put("text", "请识别图片中的全部文字，按原始阅读顺序输出纯文本，不要添加任何解释或总结。");
+        Map<String, Object> imagePart = new HashMap<>();
+        imagePart.put("type", "image_url");
+        imagePart.put("image_url", java.util.Collections.singletonMap("url", imageDataUrl));
+
+        Map<String, Object> msgUser = new HashMap<>();
+        msgUser.put("role", "user");
+        msgUser.put("content", java.util.Arrays.asList(textPart, imagePart));
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("model", visionModel);
+        body.put("messages", java.util.Arrays.asList(msgSystem, msgUser));
+        body.put("temperature", 0.1);
+        return doChat(body);
+    }
+
+    /** 校验密钥是否已配置 */
+    private void requireApiKey() {
+        if (apiKey == null || apiKey.trim().isEmpty()
+                || apiKey.startsWith("你的") || apiKey.contains("填写")) {
+            throw new IllegalStateException("尚未配置大模型密钥，请在 application-local.yml 中填写 ai.api-key 后重启");
+        }
+    }
+
+    /** 统一发送请求并解析响应（文本与视觉调用共用） */
+    private String doChat(Map<String, Object> body) {
+        String url = baseUrl + "/chat/completions";
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

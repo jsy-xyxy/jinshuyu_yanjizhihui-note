@@ -47,4 +47,7 @@ public interface KaoyanNoteService {
 
     /** 计算校正标记：current 与 orig 不一致则视为人工改过，供详情页展示对照 */
     void fillCorrectionFlags(KaoyanNote note);
+
+    /** 拍照/粘贴图片 OCR：调用视觉模型识别文字，返回纯文本（不写库） */
+    String ocrExtract(String imageDataUrl);
 }

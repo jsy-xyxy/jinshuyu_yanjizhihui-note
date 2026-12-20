@@ -17,7 +17,10 @@
       </div>
       <div class="row-between">
         <span class="recite-progress" id="progress">— / —</span>
-        <a class="btn btn-secondary" href="/index.html">退出背诵</a>
+        <div class="row" style="gap:8px">
+          <button class="btn btn-secondary" id="btnFocus">沉浸模式</button>
+          <a class="btn btn-secondary" href="/index.html">退出背诵</a>
+        </div>
       </div>
     </div>
 
@@ -29,7 +32,7 @@
           <div class="flip-face flip-front">
             <div class="recite-meta" id="frontMeta"></div>
             <div class="recite-question" id="frontBody"></div>
-            <div class="recite-hint">先回忆相关内容，点击卡片或按空格键翻面核对</div>
+            <div class="recite-hint">先回忆相关内容，点击卡片或按空格键翻面核对；翻面后按 1/2/3 键快速反馈掌握度</div>
           </div>
           <!-- 背面：原文 + 易错 + 混淆 -->
           <div class="flip-face flip-back">
@@ -43,9 +46,9 @@
       <div class="recite-actions card" id="feedbackBar">
         <div class="recite-actions-tip">核对后按真实记忆情况反馈，系统将据此调整下次复习间隔</div>
         <div class="recite-btns">
-          <button class="btn btn-danger" id="btnForgot">没记住（间隔缩短并尽快重现）</button>
-          <button class="btn btn-secondary" id="btnSoSo">巩固中</button>
-          <button class="btn btn-primary" id="btnGot">记住了（间隔拉长）</button>
+          <button class="btn btn-danger" id="btnForgot">没记住 (1)</button>
+          <button class="btn btn-secondary" id="btnSoSo">巩固中 (2)</button>
+          <button class="btn btn-primary" id="btnGot">记住了 (3)</button>
         </div>
         <div class="recite-nav">
           <button class="btn btn-secondary" id="btnPrev">← 上一张</button>
@@ -167,6 +170,26 @@
       } finally { UI.loading(false); }
     }
 
+    /* ---------- 沉浸模式：全屏 + 隐藏导航 + 大字号，只留卡片 ---------- */
+    function toggleImmersive() {
+      const on = document.body.classList.toggle('immersive');
+      document.getElementById('btnFocus').textContent = on ? '退出沉浸' : '沉浸模式';
+      try {
+        if (on && document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen();
+        } else if (!on && document.fullscreenElement) {
+          document.exitFullscreen();
+        }
+      } catch (e) { /* 浏览器不支持全屏时仅隐藏导航 */ }
+    }
+    document.getElementById('btnFocus').onclick = toggleImmersive;
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && document.body.classList.contains('immersive')) {
+        document.body.classList.remove('immersive');
+        document.getElementById('btnFocus').textContent = '沉浸模式';
+      }
+    });
+
     /* ---------- 事件 ---------- */
     document.getElementById('flipScene').onclick = flip;
     document.getElementById('btnPrev').onclick = () => { if (idx > 0) { idx--; render(); } };
@@ -180,6 +203,10 @@
       if (e.code === 'Space') { e.preventDefault(); flip(); }
       else if (e.key === 'ArrowLeft' && idx > 0) { idx--; render(); }
       else if (e.key === 'ArrowRight' && idx < queue.length - 1) { idx++; render(); }
+      else if (e.key === '1') { feedback('未掌握'); }
+      else if (e.key === '2') { feedback('巩固中'); }
+      else if (e.key === '3') { feedback('已掌握'); }
+      else if (e.key === 'f' || e.key === 'F') { toggleImmersive(); }
     });
 
     init();

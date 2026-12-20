@@ -489,3 +489,17 @@ table.data tr.row-link { cursor: pointer; }
   color: #C0392B; background: #FDECEA; white-space: nowrap;
 }
 .tag-chip, .level-tag, .mastery-tag, .badge { white-space: nowrap; }
+
+/* 西文单词允许断行：长英文术语（Cache/PCB/FIFO）不再撑宽列或挤出竖排 */
+table.data td { word-break: break-all; }
+/* 但表格表头、徽章、按钮保持整词显示 */
+table.data th, .tag-chip, .level-tag, .mastery-tag, .badge, .btn { word-break: keep-all; }
+
+/* ---------- 沉浸式背诵：全屏只留卡片，干扰归零 ---------- */
+body.immersive .topbar, body.immersive .page-head { display: none; }
+body.immersive .container { max-width: 1000px; margin: 0 auto; padding-top: 20px; }
+body.immersive .flip-face { min-height: 62vh; padding: 40px 48px; }
+body.immersive .recite-question { font-size: 30px; line-height: 1.6; }
+body.immersive .recite-answer { font-size: 19px; line-height: 1.8; }
+body.immersive .recite-hint { font-size: 14px; }
+body.immersive .recite-actions-tip { font-size: 13px; }

@@ -83,6 +83,8 @@ const Api = {
 
   /* 复习闭环：由 AI 优先级驱动的排期 */
   dueNotes()       { return this.get('/api/business/note/review/due'); },
+  /** 拍照/粘贴 OCR：image 为 dataURL，返回识别文本 */
+  noteOcr(image)   { return this.post('/api/business/note/ocr', { image }); },
   noteMarkReviewed(id, mastery) {
     const q = new URLSearchParams();
     q.set('id', id);
@@ -168,8 +170,7 @@ const UI = {
       '<div class="brand">研记智汇<small>考研考点智能摘抄整理系统</small></div>' +
       '<nav>' +
         '<a href="/index.html" data-k="note">笔记工作台</a>' +
-        '<a href="/subject-tag.html" data-k="subject">科目管理</a>' +
-        '<a href="/subject-tag.html" data-k="tag">标签管理</a>' +
+        '<a href="/subject-tag.html" data-k="subject-tag">科目与标签</a>' +
       '</nav>' +
       '<div class="user"><span>' + escapeHtml(name) + '</span>' +
       '<button id="logoutBtn">退出登录</button></div>';

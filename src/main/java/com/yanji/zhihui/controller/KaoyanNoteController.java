@@ -91,6 +91,16 @@ public class KaoyanNoteController {
 
     /* ===== 创新点：复习闭环 ===== */
 
+    /** 拍照/粘贴 OCR：图片转文字后由用户确认填入原文，AI 结果仅作草稿 */
+    @PostMapping("/ocr")
+    public Result<?> ocr(@RequestBody Map<String, String> body) {
+        String text = service.ocrExtract(body.get("image"));
+        Map<String, Object> data = new HashMap<>();
+        data.put("text", text);
+        return Result.ok("识别完成", data);
+    }
+
+
     /** 今日待复习列表：由 AI 优先级驱动的复习排期 */
     @GetMapping("/review/due")
     public Result<List<KaoyanNote>> dueNotes() {

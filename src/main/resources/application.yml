@@ -35,6 +35,8 @@ ai:
   api-key: ${AI_API_KEY:}
   base-url: https://api.deepseek.com
   model: deepseek-chat
+  # 拍照 OCR 需要视觉模型（支持看图的型号），不配则仅影响 OCR 功能，其他 AI 按钮不受影响
+  vision-model: ${AI_VISION_MODEL:}
 
 logging:
   level:

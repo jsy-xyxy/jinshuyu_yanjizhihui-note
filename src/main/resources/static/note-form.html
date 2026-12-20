@@ -20,7 +20,14 @@
     <div class="card form-card">
       <div class="form-row">
         <label for="originalText">摘抄原文 <span style="color:var(--danger)">*</span></label>
-        <textarea id="originalText" rows="7" placeholder="粘贴教材段落、真题题干或错题片段"></textarea>
+        <div class="row-between" style="margin-bottom:6px">
+          <span class="text-faint" style="font-size:12px">可直接粘贴截图（Ctrl+V）或点击按钮拍照识别，识别结果请人工校对</span>
+          <div class="row" style="gap:8px">
+            <button type="button" class="btn btn-secondary" id="btnOcrFile" style="font-size:13px;padding:6px 12px">拍照 / 选图识别</button>
+            <input type="file" id="ocrFile" accept="image/*" capture="environment" class="hidden">
+          </div>
+        </div>
+        <textarea id="originalText" rows="7" placeholder="粘贴教材段落、真题题干或错题片段；也可以直接 Ctrl+V 粘贴图片自动识别文字"></textarea>
         <div class="text-sub" id="charCount" style="font-size:12px;margin-top:4px;text-align:right">0 字</div>
         <div class="err" id="errOriginal">请输入摘抄原文</div>
       </div>
@@ -104,6 +111,42 @@
     window.addEventListener('beforeunload', e => {
       const cur = document.getElementById('originalText').value;
       if (!saved && cur.trim() && cur !== initText) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    /* ---------- 拍照/粘贴识别：图片转文字填入原文（识别结果仅作草稿，须人工核对） ---------- */
+    function fileToDataUrl(file, cb) {
+      const r = new FileReader();
+      r.onload = () => cb(r.result);
+      r.readAsDataURL(file);
+    }
+    async function doOcr(dataUrl) {
+      const ta = document.getElementById('originalText');
+      if (ta.value.trim() && !confirm('原文已有内容，识别文字将追加在末尾，继续吗？')) return;
+      UI.loading(true, '正在识别图片文字…');
+      try {
+        const data = await Api.noteOcr(dataUrl);
+        ta.value = (ta.value ? ta.value + '\n' : '') + (data && data.text ? data.text.trim() : '');
+        ta.dispatchEvent(new Event('input'));
+        UI.toast('识别完成，请人工核对无误后再保存');
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    }
+    document.getElementById('btnOcrFile').onclick = () => document.getElementById('ocrFile').click();
+    document.getElementById('ocrFile').addEventListener('change', e => {
+      const f = e.target.files[0];
+      if (f) fileToDataUrl(f, doOcr);
+      e.target.value = '';
+    });
+    // 全页粘贴监听：截图后 Ctrl+V 直接识别
+    document.addEventListener('paste', e => {
+      const items = (e.clipboardData || {}).items || [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf('image') === 0) {
+          e.preventDefault();
+          fileToDataUrl(items[i].getAsFile(), doOcr);
+          return;
+        }
+      }
     });
 
     async function init() {

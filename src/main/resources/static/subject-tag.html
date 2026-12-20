@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-  <script>document.addEventListener('DOMContentLoaded', function () { UI.renderTopbar(new URLSearchParams(location.search).get('tab') === 'tag' ? 'tag' : 'subject'); });</script>
+  <script>document.addEventListener('DOMContentLoaded', function () { UI.renderTopbar('subject-tag'); });</script>
 
   <div class="container">
     <div class="page-head">
@@ -17,9 +17,8 @@
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:18px;display:flex;gap:4px;padding:6px">
-      <button class="btn btn-secondary" id="tabSubject">考研科目</button>
-      <button class="btn btn-secondary" id="tabTag">复习标签</button>
+    <div class="card" style="margin-bottom:18px;padding:12px 16px">
+      <span class="text-sub" style="font-size:13px">科目按教材体系归类笔记，标签按复习策略给笔记打标；两者可在新建笔记时自由组合选择。删除被笔记引用的科目/标签会被系统拦截。</span>
     </div>
 
     <!-- 科目面板 -->
@@ -37,8 +36,8 @@
       </div>
     </div>
 
-    <!-- 标签面板 -->
-    <div id="panelTag" class="hidden">
+    <!-- 标签面板：与科目同页展示，无需切换 -->
+    <div id="panelTag">
       <div class="card">
         <div class="card-toolbar">
           <div class="toolbar-title">复习标签</div>
@@ -82,17 +81,6 @@
 
   <script src="/js/api.js"></script>
   <script>
-    function switchTab(tab) {
-      const isTag = tab === 'tag';
-      document.getElementById('panelSubject').classList.toggle('hidden', isTag);
-      document.getElementById('panelTag').classList.toggle('hidden', !isTag);
-      document.getElementById('tabSubject').className = 'btn ' + (isTag ? 'btn-secondary' : 'btn-primary');
-      document.getElementById('tabTag').className = 'btn ' + (isTag ? 'btn-primary' : 'btn-secondary');
-      history.replaceState(null, '', '/subject-tag.html?tab=' + tab);
-    }
-    document.getElementById('tabSubject').onclick = () => switchTab('subject');
-    document.getElementById('tabTag').onclick = () => switchTab('tag');
-
     /* ---------- 通用弹窗控制 ---------- */
     function openModal(mask) { mask.classList.add('show'); const first = mask.querySelector('input'); if (first) setTimeout(() => first.focus(), 50); }
     function closeModal(mask) { mask.classList.remove('show'); }
@@ -246,10 +234,12 @@
     }
 
     (async () => {
-      const tab = new URLSearchParams(location.search).get('tab') === 'tag' ? 'tag' : 'subject';
-      switchTab(tab);
       await loadSubjects();
       await loadTags();
+      // 兼容旧链接 ?tab=tag：滚动定位到标签区
+      if (new URLSearchParams(location.search).get('tab') === 'tag') {
+        document.getElementById('panelTag').scrollIntoView({ behavior: 'smooth' });
+      }
     })();
   </script>
 </body>
