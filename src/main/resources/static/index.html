@@ -62,6 +62,7 @@
       <div class="actions">
         <button class="btn btn-primary" id="searchBtn">筛选</button>
         <button class="btn btn-secondary" id="resetBtn">重置</button>
+        <button class="btn btn-secondary" id="exportMdBtn" title="导出为 Markdown 文件">导出 Markdown</button>
         <button class="btn btn-secondary" id="exportCsvBtn" title="导出为 CSV 文件">导出备份</button>
       </div>
     </div>
@@ -187,6 +188,7 @@
           starred: document.getElementById('fStar').checked ? 1 : ''
         };
         const list = await Api.noteList(params);
+        const kw = document.getElementById('fKeyword').value.trim();
         sortNotes(list);
         const body = document.getElementById('noteBody');
         const empty = document.getElementById('emptyBox');
@@ -222,11 +224,11 @@
             if (due <= endOfToday) dueFlag = '<span class="due-flag">待复习</span>';
           }
           tr.innerHTML =
-            '<td title="' + escapeHtml(excerpt) + '"><a class="title" href="/note-detail.html?id=' + n.id + '">' + escapeHtml(excerpt.slice(0, 60)) + (excerpt.length > 60 ? '…' : '') + '</a>' +
+            '<td title="' + escapeHtml(excerpt) + '"><a class="title" href="/note-detail.html?id=' + n.id + '">' + hl(excerpt.slice(0, 60) + (excerpt.length > 60 ? '…' : ''), kw) + '</a>' +
               '<span class="excerpt">' + escapeHtml(n.sourceInfo || '未填写来源') + '</span></td>' +
             '<td class="subj-cell" data-fs="' + (n.subjectId || '') + '">' + escapeHtml(n.subjectName || '—') + '</td>' +
             '<td>' + (tagHtml || '<span class="text-faint">—</span>') + '</td>' +
-            '<td>' + (n.aiCorePoint ? escapeHtml(n.aiCorePoint.slice(0, 40)) : '<span class="text-faint">未解析</span>') + '</td>' +
+            '<td>' + (n.aiCorePoint ? hl(n.aiCorePoint.slice(0, 40), kw) : '<span class="text-faint">未解析</span>') + '</td>' +
             '<td>' + levelTag(n.aiReviewLevel) + '</td>' +
             '<td>' + masteryTag(n.masteryStatus) + dueFlag + '</td>' +
             '<td class="time" title="' + escapeHtml(String(n.createTime || '').replace('T', ' ')) + '">' + escapeHtml(fmtTime(n.createTime)) + '</td>' +
@@ -263,6 +265,14 @@
       } finally {
         UI.loading(false);
       }
+    }
+
+    // 小功能：全文检索关键词高亮（先转义再匹配，避免破坏页面）
+    function hl(text, kw) {
+      const esc = escapeHtml(text);
+      if (!kw) return esc;
+      const escKw = escapeHtml(kw).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return esc.replace(new RegExp(escKw, 'gi'), m => '<mark class="hl">' + m + '</mark>');
     }
 
     function fmtTime(t) {
@@ -315,6 +325,42 @@
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = '研记智汇_笔记备份_' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(a.href);
+        UI.toast('已导出 ' + list.length + ' 条笔记');
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    };
+
+    // 小功能：导出全部笔记为 Markdown（按科目分章，含考点/原文/易错/批注，可直接打印背诵）
+    document.getElementById('exportMdBtn').onclick = async () => {
+      UI.loading(true, '生成 Markdown…');
+      try {
+        const list = await Api.noteList({});
+        if (!list || !list.length) { UI.toast('暂无笔记可导出', 'error'); return; }
+        const groups = {};
+        list.forEach(n => { (groups[n.subjectName || '未分类'] = groups[n.subjectName || '未分类'] || []).push(n); });
+        const oneLine = s => String(s == null ? '' : s).replace(/\r?\n/g, ' ');
+        let md = '# 研记智汇 · 笔记整理\n\n> 导出时间：' + new Date().toLocaleString('zh-CN') + ' · 共 ' + list.length + ' 条\n';
+        Object.keys(groups).sort((a, b) => a.localeCompare(b, 'zh')).forEach(g => {
+          md += '\n## ' + g + '（' + groups[g].length + ' 条）\n';
+          groups[g].forEach(n => {
+            md += '\n### ' + oneLine(n.aiCorePoint || (n.originalText || '').slice(0, 30)) + '\n\n';
+            if (n.aiCorePoint) md += '- 考点：' + oneLine(n.aiCorePoint) + '\n';
+            if (n.aiExamType || n.aiReviewLevel) md += '- 题型 / 优先级：' + (n.aiExamType || '—') + ' / ' + (n.aiReviewLevel || '—') + '\n';
+            md += '- 原文：' + oneLine(n.originalText) + '\n';
+            if (n.aiOutline) md += '- 背诵提纲：' + oneLine(n.aiOutline) + '\n';
+            if (n.aiMistakeTip) md += '- 易错提醒：' + oneLine(n.aiMistakeTip) + '\n';
+            if (n.userAnnotation) md += '- 我的批注：' + oneLine(n.userAnnotation) + '\n';
+            if (n.sourceInfo) md += '- 来源：' + oneLine(n.sourceInfo) + '\n';
+            md += '- 复习：' + (n.masteryStatus || '未掌握') + ' · 已复习 ' + (n.reviewCount || 0) + ' 次' +
+              (n.nextReviewTime ? ' · 下次 ' + String(n.nextReviewTime).replace('T', ' ').slice(0, 16) : '') + '\n';
+          });
+        });
+        const blob = new Blob(['\uFEFF' + md], { type: 'text/markdown;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '研记智汇_笔记_' + new Date().toISOString().slice(0, 10) + '.md';
         document.body.appendChild(a); a.click(); a.remove();
         URL.revokeObjectURL(a.href);
         UI.toast('已导出 ' + list.length + ' 条笔记');

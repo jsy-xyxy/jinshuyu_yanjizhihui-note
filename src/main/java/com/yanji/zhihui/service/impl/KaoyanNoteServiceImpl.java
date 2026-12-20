@@ -79,7 +79,89 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
     @Override
     @Transactional
     public void delete(Long id) {
-        mapper.deleteById(id); // 关联表外键 ON DELETE CASCADE 自动清理
+        // 软删除：移入回收站，可恢复；关联关系保留
+        if (mapper.updateDeleted(id, 1) == 0) {
+            throw new IllegalArgumentException("笔记不存在");
+        }
+    }
+
+    @Override
+    public List<KaoyanNote> trashList() {
+        List<KaoyanNote> list = mapper.findDeleted();
+        if (list != null) list.forEach(this::fillCorrectionFlags);
+        return list;
+    }
+
+    @Override
+    @Transactional
+    public void restore(Long id) {
+        if (mapper.updateDeleted(id, 0) == 0) {
+            throw new IllegalArgumentException("笔记不存在或不在回收站中");
+        }
+    }
+
+    @Override
+    @Transactional
+    public void purge(Long id) {
+        mapper.deleteById(id); // 彻底删除：外键 ON DELETE CASCADE 自动清理关联
+    }
+
+    @Override
+    @Transactional
+    public void saveAnnotation(Long noteId, String annotation) {
+        KaoyanNote extra = new KaoyanNote();
+        extra.setId(noteId);
+        extra.setUserAnnotation(annotation == null || annotation.trim().isEmpty() ? null : annotation.trim());
+        mapper.updateExtras(extra);
+    }
+
+    /** AI 出题自测：一道选择题 + 一道简答题，附答案与解析 */
+    @Override
+    @Transactional
+    public void generateQuiz(Long noteId) {
+        KaoyanNote note = mapper.findById(noteId);
+        if (note == null) {
+            throw new IllegalArgumentException("笔记不存在");
+        }
+        String systemPrompt = "你是考研命题专家。基于给定的摘抄原文出 2 道自测题，严格按以下格式输出，不要多余开场白：\n"
+                + "【第1题·选择题】题干（含 A/B/C/D 四个选项，各占一行）\n"
+                + "答案：正确选项字母及内容\n"
+                + "解析：一句话说明考点\n"
+                + "【第2题·简答题】题干\n"
+                + "答案：分点简答（不超过4点）\n"
+                + "解析：一句话说明答题思路";
+        String userPrompt = "摘抄原文：" + note.getOriginalText()
+                + (note.getAiCorePoint() == null ? "" : "\n核心考点：" + note.getAiCorePoint());
+        String result = stripCodeFence(aiClient.chat(systemPrompt, userPrompt));
+        if (result == null || result.trim().isEmpty()) {
+            throw new IllegalStateException("大模型返回内容为空，请稍后重试");
+        }
+        KaoyanNote extra = new KaoyanNote();
+        extra.setId(noteId);
+        extra.setAiQuiz(result);
+        mapper.updateExtras(extra);
+    }
+
+    /** AI 背诵提纲：把零散摘抄重排成分点提纲，便于背诵 */
+    @Override
+    @Transactional
+    public void generateOutline(Long noteId) {
+        KaoyanNote note = mapper.findById(noteId);
+        if (note == null) {
+            throw new IllegalArgumentException("笔记不存在");
+        }
+        String systemPrompt = "你是考研辅导老师。把给定的零散摘抄整理成背诵提纲：提炼 3~6 条要点，"
+                + "每条一行、以「·」开头，关键词加【】突出，总字数不超过 160 字，不要多余开场白。";
+        String userPrompt = "摘抄原文：" + note.getOriginalText()
+                + (note.getAiCorePoint() == null ? "" : "\n核心考点：" + note.getAiCorePoint());
+        String result = stripCodeFence(aiClient.chat(systemPrompt, userPrompt));
+        if (result == null || result.trim().isEmpty()) {
+            throw new IllegalStateException("大模型返回内容为空，请稍后重试");
+        }
+        KaoyanNote extra = new KaoyanNote();
+        extra.setId(noteId);
+        extra.setAiOutline(result);
+        mapper.updateExtras(extra);
     }
 
     @Override

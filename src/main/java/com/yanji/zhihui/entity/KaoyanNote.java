@@ -27,6 +27,14 @@ public class KaoyanNote {
     /** 混淆方向提示（仅文字，人工确认绑定） */
     private String aiConfuseHint;
 
+    /* ===== 批注 / AI 整理扩展 ===== */
+    /** 用户批注：自己的理解、口诀、记忆技巧 */
+    private String userAnnotation;
+    /** AI 生成的自测题（题目+答案+解析） */
+    private String aiQuiz;
+    /** AI 整理的背诵提纲（结构化重排） */
+    private String aiOutline;
+
     /* ===== 幻觉治理：AI 原始输出快照（人工修改 current 时保留） ===== */
     private String aiCorePointOrig;
     private String aiExamTypeOrig;
@@ -42,6 +50,8 @@ public class KaoyanNote {
     private Integer reviewCount;
     /** 星标收藏：1=重点题 */
     private Integer starred;
+    /** 回收站标记：1=已删除待恢复 */
+    private Integer deleted;
 
     /* ===== 派生字段：是否人工校正过，仅前端展示，非表字段 ===== */
     private Boolean coreCorrected;

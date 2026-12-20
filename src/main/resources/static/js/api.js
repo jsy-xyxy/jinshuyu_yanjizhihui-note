@@ -81,6 +81,16 @@ const Api = {
   aiAnalyze(id)    { return this.post('/api/business/note/ai/analyze?id=' + id); },
   aiMistakeTip(id) { return this.post('/api/business/note/ai/mistakeTip?id=' + id); },
   aiConfuseHint(id){ return this.post('/api/business/note/ai/confuseHint?id=' + id); },
+  aiQuiz(id)       { return this.post('/api/business/note/ai/quiz?id=' + id); },
+  aiOutline(id)    { return this.post('/api/business/note/ai/outline?id=' + id); },
+
+  /* 回收站：软删除的恢复与彻底删除 */
+  noteTrash()      { return this.get('/api/business/note/trash'); },
+  noteRestore(id)  { return this.post('/api/business/note/restore?id=' + id); },
+  notePurge(id)    { return this.post('/api/business/note/purge?id=' + id); },
+
+  /* 用户批注：自己的理解/口诀/记忆技巧 */
+  noteAnnotation(id, annotation) { return this.post('/api/business/note/annotation', { id, annotation }); },
 
   /* 复习闭环：由 AI 优先级驱动的排期 */
   dueNotes()       { return this.get('/api/business/note/review/due'); },
@@ -177,6 +187,7 @@ const UI = {
         '<a href="/index.html" data-k="note">笔记工作台</a>' +
         '<a href="/stats.html" data-k="stats">学习统计</a>' +
         '<a href="/subject-tag.html" data-k="subject-tag">科目与标签</a>' +
+        '<a href="/trash.html" data-k="trash">回收站</a>' +
       '</nav>' +
       '<div class="user"><span>' + escapeHtml(name) + '</span>' +
       '<button id="logoutBtn">退出登录</button></div>';

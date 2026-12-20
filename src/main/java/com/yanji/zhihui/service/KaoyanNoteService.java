@@ -21,6 +21,24 @@ public interface KaoyanNoteService {
 
     void delete(Long id);
 
+    /** 回收站：已删除（软删除）笔记列表 */
+    List<KaoyanNote> trashList();
+
+    /** 从回收站恢复笔记 */
+    void restore(Long id);
+
+    /** 彻底删除（不可恢复） */
+    void purge(Long id);
+
+    /** 保存用户批注（理解/口诀/记忆技巧） */
+    void saveAnnotation(Long noteId, String annotation);
+
+    /** AI 生成自测题（题目+答案+解析），结果落库 */
+    void generateQuiz(Long noteId);
+
+    /** AI 将零散摘抄整理成分点背诵提纲，结果落库 */
+    void generateOutline(Long noteId);
+
     List<KaoyanNote> searchForConfuse(String keyword, Long excludeId);
 
     /* ===== AI 智能能力：针对当前单条笔记调用，不做全库批量 ===== */

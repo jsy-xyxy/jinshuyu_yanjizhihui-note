@@ -61,7 +61,50 @@ public class KaoyanNoteController {
     @PostMapping("/delete")
     public Result<?> delete(@RequestParam Long id) {
         service.delete(id);
-        return Result.ok("笔记已删除", null);
+        return Result.ok("已移入回收站", null);
+    }
+
+    /* ===== 回收站：软删除的恢复与彻底删除 ===== */
+
+    @GetMapping("/trash")
+    public Result<List<KaoyanNote>> trash() {
+        return Result.ok(service.trashList());
+    }
+
+    @PostMapping("/restore")
+    public Result<?> restore(@RequestParam Long id) {
+        service.restore(id);
+        return Result.ok("笔记已恢复", null);
+    }
+
+    @PostMapping("/purge")
+    public Result<?> purge(@RequestParam Long id) {
+        service.purge(id);
+        return Result.ok("已彻底删除", null);
+    }
+
+    /* ===== 批注与 AI 整理扩展 ===== */
+
+    /** 保存用户批注（理解/口诀/记忆技巧） */
+    @PostMapping("/annotation")
+    public Result<?> annotation(@RequestBody Map<String, String> body) {
+        Long id = Long.valueOf(body.get("id"));
+        service.saveAnnotation(id, body.get("annotation"));
+        return Result.ok("批注已保存", null);
+    }
+
+    /** AI 出题自测：一道选择题 + 一道简答题（含答案解析） */
+    @PostMapping("/ai/quiz")
+    public Result<?> quiz(@RequestParam Long id) {
+        service.generateQuiz(id);
+        return Result.ok("自测题已生成", null);
+    }
+
+    /** AI 背诵提纲：零散摘抄一键整理成分点提纲 */
+    @PostMapping("/ai/outline")
+    public Result<?> outline(@RequestParam Long id) {
+        service.generateOutline(id);
+        return Result.ok("背诵提纲已生成", null);
     }
 
     /** 混淆绑定：库内检索候选笔记（排除自身） */

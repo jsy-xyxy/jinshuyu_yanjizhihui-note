@@ -15,6 +15,9 @@
         <result property="aiReviewLevel" column="ai_review_level"/>
         <result property="aiMistakeTip" column="ai_mistake_tip"/>
         <result property="aiConfuseHint" column="ai_confuse_hint"/>
+        <result property="userAnnotation" column="user_annotation"/>
+        <result property="aiQuiz" column="ai_quiz"/>
+        <result property="aiOutline" column="ai_outline"/>
         <result property="aiCorePointOrig" column="ai_core_point_orig"/>
         <result property="aiExamTypeOrig" column="ai_exam_type_orig"/>
         <result property="aiReviewLevelOrig" column="ai_review_level_orig"/>
@@ -24,6 +27,7 @@
         <result property="nextReviewTime" column="next_review_time"/>
         <result property="reviewCount" column="review_count"/>
         <result property="starred" column="starred"/>
+        <result property="deleted" column="deleted"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
         <result property="subjectName" column="subject_name"/>
@@ -35,8 +39,9 @@
         n.id, n.subject_id, n.tag_ids, n.original_text, n.source_info,
         n.ai_core_point, n.ai_exam_type, n.ai_review_level,
         n.ai_mistake_tip, n.ai_confuse_hint,
+        n.user_annotation, n.ai_quiz, n.ai_outline,
         n.ai_core_point_orig, n.ai_exam_type_orig, n.ai_review_level_orig, n.ai_mistake_tip_orig,
-        n.mastery_status, n.last_review_time, n.next_review_time, n.review_count, n.starred,
+        n.mastery_status, n.last_review_time, n.next_review_time, n.review_count, n.starred, n.deleted,
         n.create_time, n.update_time,
         s.subject_name,
         (SELECT GROUP_CONCAT(t.tag_name ORDER BY t.id SEPARATOR ',')
@@ -105,12 +110,37 @@
         UPDATE kaoyan_note SET starred = #{starred} WHERE id = #{id}
     </update>
 
+    <!-- 批注 / AI 提纲 / AI 自测题：局部更新，互不覆盖 -->
+    <update id="updateExtras" parameterType="com.yanji.zhihui.entity.KaoyanNote">
+        UPDATE kaoyan_note
+        <set>
+            <if test="userAnnotation != null">user_annotation = #{userAnnotation},</if>
+            <if test="aiOutline != null">ai_outline = #{aiOutline},</if>
+            <if test="aiQuiz != null">ai_quiz = #{aiQuiz},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 回收站：软删除 / 恢复 -->
+    <update id="updateDeleted">
+        UPDATE kaoyan_note SET deleted = #{deleted} WHERE id = #{id}
+    </update>
+
+    <select id="findDeleted" resultMap="NoteWithName">
+        SELECT <include refid="noteColumns"/>
+        FROM kaoyan_note n
+        LEFT JOIN kaoyan_subject s ON n.subject_id = s.id
+        WHERE n.deleted = 1
+        ORDER BY n.update_time DESC
+    </select>
+
     <!-- 今日待复习：已到期（含未排期但已解析的）笔记，必背优先、到期时间早的优先 -->
     <select id="findDueNotes" resultMap="NoteWithName">
         SELECT <include refid="noteColumns"/>
         FROM kaoyan_note n
         LEFT JOIN kaoyan_subject s ON n.subject_id = s.id
-        WHERE n.next_review_time IS NOT NULL
+        WHERE n.deleted = 0
+          AND n.next_review_time IS NOT NULL
           AND n.next_review_time &lt;= NOW()
         ORDER BY
           FIELD(n.ai_review_level, '必背', '熟悉', '了解'),
@@ -126,7 +156,7 @@
         SELECT <include refid="noteColumns"/>
         FROM kaoyan_note n
         LEFT JOIN kaoyan_subject s ON n.subject_id = s.id
-        WHERE n.id = #{id}
+        WHERE n.id = #{id} AND n.deleted = 0
     </select>
 
     <!-- 多条件筛选：科目 + 标签 + 关键词，组合灵活 -->
@@ -135,6 +165,12 @@
         FROM kaoyan_note n
         LEFT JOIN kaoyan_subject s ON n.subject_id = s.id
         <where>
+            <if test="p.deleted != null">
+                AND n.deleted = #{p.deleted}
+            </if>
+            <if test="p.deleted == null">
+                AND n.deleted = 0
+            </if>
             <if test="p.subjectId != null and p.subjectId != ''">
                 AND n.subject_id = #{p.subjectId}
             </if>
@@ -158,7 +194,7 @@
         SELECT <include refid="noteColumns"/>
         FROM kaoyan_note n
         LEFT JOIN kaoyan_subject s ON n.subject_id = s.id
-        WHERE n.id != #{excludeId}
+        WHERE n.id != #{excludeId} AND n.deleted = 0
         <if test="keyword != null and keyword != ''">
             AND (n.original_text LIKE CONCAT('%', #{keyword}, '%')
                  OR n.ai_core_point LIKE CONCAT('%', #{keyword}, '%')

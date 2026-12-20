@@ -77,6 +77,42 @@
       </div>
     </div>
 
+    <!-- AI 背诵提纲：零散摘抄一键重排成分点提纲 -->
+    <div class="card detail-block">
+      <div class="card-h">
+        <span class="t">背诵提纲</span>
+        <span class="card-h-actions"><button class="btn-link" id="btnOutline">生成 / 重新生成</button></span>
+      </div>
+      <div class="card-b">
+        <div id="outlineBody" class="outline-body"></div>
+      </div>
+    </div>
+
+    <!-- AI 自测题：出题 + 遮挡核对 -->
+    <div class="card detail-block">
+      <div class="card-h">
+        <span class="t">AI 自测题</span>
+        <span class="card-h-actions">
+          <button class="btn-link" id="quizToggle" style="display:none">显示答案</button>
+          <button class="btn-link" id="btnQuiz">生成 / 重新生成</button>
+        </span>
+      </div>
+      <div class="card-b">
+        <div id="quizBody"></div>
+      </div>
+    </div>
+
+    <!-- 我的批注：自己的理解 / 口诀 / 记忆技巧 -->
+    <div class="card detail-block">
+      <div class="card-h"><span class="t">我的批注</span><span class="s">写下自己的理解或记忆口诀，背诵卡片与导出时会带上</span></div>
+      <div class="card-b">
+        <textarea id="annotationInput" rows="3" placeholder="例：口诀「互占不循」——互斥、占有且等待、不可抢占、循环等待"></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px">
+          <button class="btn btn-secondary btn-sm" id="annotationSave">保存批注</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 复习排期可视化：间隔重复算法 -->
     <div class="card detail-block">
       <div class="card-h"><span class="t">复习排期预测</span><span class="s">按当前掌握程度推演后续复习间隔</span></div>
@@ -186,6 +222,10 @@
         renderDiff('type', n.aiExamType, n.aiExamTypeOrig, n.typeCorrected);
         renderDiff('level', n.aiReviewLevel, n.aiReviewLevelOrig, n.levelCorrected);
         renderDiff('mistake', n.aiMistakeTip, n.aiMistakeTipOrig, n.mistakeCorrected);
+
+        renderOutline(n);
+        renderQuiz(n);
+        document.getElementById('annotationInput').value = n.userAnnotation || '';
       } catch (e) {
         UI.toast(e.message, 'error');
         // 笔记不存在/已删除时给出可操作的空态，而不是留一页「—」
@@ -377,6 +417,71 @@
       UI.toast('复习卡片已导出');
     }
 
+    /* ---------- 背诵提纲 ---------- */
+    function renderOutline(n) {
+      const box = document.getElementById('outlineBody');
+      box.textContent = n.aiOutline && n.aiOutline.trim() ? n.aiOutline : '';
+      box.classList.add('pre-line');
+    }
+    document.getElementById('btnOutline').onclick = async () => {
+      UI.loading(true, '正在整理背诵提纲…');
+      try {
+        await Api.aiOutline(noteId);
+        UI.toast('提纲已生成');
+        await loadNote();
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    };
+
+    /* ---------- AI 自测题（答案默认遮挡，Blur 核对） ---------- */
+    function renderQuiz(n) {
+      const box = document.getElementById('quizBody');
+      const toggle = document.getElementById('quizToggle');
+      if (!n.aiQuiz || !n.aiQuiz.trim()) {
+        box.innerHTML = '<span class="text-faint" style="font-size:13px">尚未生成，点击右上角「生成」让 AI 基于本条笔记出 2 道自测题</span>';
+        toggle.style.display = 'none';
+        return;
+      }
+      // 「答案：」「解析：」开头的行做遮挡，先背再核对
+      const lines = n.aiQuiz.split('\n').map(raw => {
+        const esc = escapeHtml(raw);
+        if (/^\s*(答案|解析|【?答案)/.test(raw)) return '<div class="quiz-ans">' + esc + '</div>';
+        return '<div>' + esc + '</div>';
+      }).join('');
+      box.innerHTML = '<div class="quiz-inner quiz-hidden pre-line">' + lines + '</div>';
+      toggle.style.display = '';
+      toggle.textContent = '显示答案';
+      box.classList.add('pre-line');
+    }
+    document.getElementById('quizToggle').onclick = () => {
+      const inner = document.querySelector('#quizBody .quiz-inner');
+      const toggle = document.getElementById('quizToggle');
+      if (!inner) return;
+      const hidden = inner.classList.toggle('quiz-hidden');
+      toggle.textContent = hidden ? '显示答案' : '遮挡答案';
+    };
+    document.getElementById('btnQuiz').onclick = async () => {
+      UI.loading(true, 'AI 正在出题…');
+      try {
+        await Api.aiQuiz(noteId);
+        UI.toast('自测题已生成，先自己作答再看答案');
+        await loadNote();
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    };
+
+    /* ---------- 我的批注 ---------- */
+    document.getElementById('annotationSave').onclick = async () => {
+      const val = document.getElementById('annotationInput').value.trim();
+      UI.loading(true, '保存批注…');
+      try {
+        await Api.noteAnnotation(noteId, val);
+        UI.toast('批注已保存');
+        if (currentNote) currentNote.userAnnotation = val;
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    };
+
     async function runAi(fn, label, reload) {
       UI.loading(true, label);
       try {
@@ -453,7 +558,7 @@
     }
     document.getElementById('editBtn').onclick = () => { location.href = '/note-form.html?id=' + noteId; };
     document.getElementById('deleteBtn').onclick = async () => {
-      if (!await UI.confirm('删除笔记', '删除后不可恢复，确认删除这条笔记吗？')) return;
+      if (!await UI.confirm('删除笔记', '删除后会先放入回收站，可在回收站恢复。确认删除这条笔记吗？')) return;
       UI.loading(true, '删除中…');
       try {
         await Api.noteDelete(noteId);

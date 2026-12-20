@@ -70,6 +70,9 @@ CREATE TABLE `kaoyan_note` (
   `ai_review_level` VARCHAR(20)  DEFAULT NULL            COMMENT 'AI复习优先级：必背/熟悉/了解（可人工修改）',
   `ai_mistake_tip` TEXT          DEFAULT NULL            COMMENT 'AI生成的易错&出题陷阱提醒（可人工修改）',
   `ai_confuse_hint` TEXT         DEFAULT NULL            COMMENT 'AI给出的潜在混淆知识点方向文字提示',
+  `user_annotation` TEXT         DEFAULT NULL            COMMENT '用户批注：自己的理解、口诀、记忆技巧',
+  `ai_quiz`         TEXT         DEFAULT NULL            COMMENT 'AI生成的自测题（题目+答案+解析）',
+  `ai_outline`      TEXT         DEFAULT NULL            COMMENT 'AI整理的背诵提纲（结构化重排）',
   /* === 幻觉治理：AI 原始输出快照，人工修改 current 值时保留，用于「AI原判→人工修正」对照 === */
   `ai_core_point_orig`   TEXT        DEFAULT NULL        COMMENT 'AI核心考点原始输出快照',
   `ai_exam_type_orig`    VARCHAR(50) DEFAULT NULL        COMMENT 'AI题型原始输出快照',
@@ -81,6 +84,7 @@ CREATE TABLE `kaoyan_note` (
   `next_review_time` DATETIME    DEFAULT NULL            COMMENT '下次复习时间（由AI优先级与掌握度推算）',
   `review_count`     INT         NOT NULL DEFAULT 0      COMMENT '累计复习次数',
   `starred`          TINYINT(1)  NOT NULL DEFAULT 0      COMMENT '星标收藏：1=星标重点题',
+  `deleted`          TINYINT(1)  NOT NULL DEFAULT 0      COMMENT '回收站标记：1=已删除待恢复',
   `create_time`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '录入时间',
   `update_time`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),

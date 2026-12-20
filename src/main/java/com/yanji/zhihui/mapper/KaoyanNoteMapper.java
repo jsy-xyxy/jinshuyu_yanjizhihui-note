@@ -46,4 +46,17 @@ public interface KaoyanNoteMapper {
 
     /** 星标切换：1=收藏重点题，0=取消 */
     int updateStarred(@Param("id") Long id, @Param("starred") Integer starred);
+
+    /* ===== 批注 / AI 提纲 / AI 自测题 ===== */
+
+    /** 局部更新批注与 AI 生成扩展字段（互不覆盖） */
+    int updateExtras(KaoyanNote note);
+
+    /* ===== 回收站 ===== */
+
+    /** 回收站列表：已删除笔记 */
+    List<KaoyanNote> findDeleted();
+
+    /** 回收站操作：1=移入回收站（软删除），0=恢复 */
+    int updateDeleted(@Param("id") Long id, @Param("deleted") Integer deleted);
 }

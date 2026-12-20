@@ -418,6 +418,25 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 .text-sub { color: var(--text-sub); } .text-faint { color: var(--text-faint); }
 .hidden { display: none !important; }
 
+/* ---------- 批注 / 提纲 / 自测题 ---------- */
+.detail-block textarea {
+  width: 100%; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  padding: 8px 10px; font-size: 14px; font-family: inherit; color: var(--text);
+  background: var(--surface); resize: vertical; line-height: 1.6;
+}
+.detail-block textarea:focus { outline: none; border-color: var(--primary); }
+.pre-line { white-space: pre-line; }
+.quiz-ans { color: var(--text); }
+.quiz-hidden .quiz-ans {
+  filter: blur(7px); user-select: none; pointer-events: none;
+}
+/* 检索关键词高亮 */
+mark.hl { background: #fdf1cf; color: inherit; padding: 0 1px; border-radius: 2px; }
+
+/* ---------- 回收站 ---------- */
+.trash-note-title { font-weight: 500; color: var(--text); cursor: pointer; }
+.trash-note-title:hover { color: var(--primary); }
+
 /* ---------- 创新点：背诵模式（卡片翻转） ---------- */
 .recite-progress { font-size: 14px; color: var(--text-sub); white-space: nowrap; }
 
