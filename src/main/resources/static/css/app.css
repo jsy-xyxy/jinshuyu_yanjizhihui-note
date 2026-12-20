@@ -584,3 +584,13 @@ body.immersive .recite-actions-tip { font-size: 13px; }
   cursor: pointer; user-select: none; white-space: nowrap;
 }
 .field-check input { width: 14px; height: 14px; margin: 0; cursor: pointer; }
+
+/* 删除科目弹窗：笔记清单（复选框列表，支持全部/部分删除） */
+.dsm-hint { margin: 0 0 10px; font-size: 13px; color: var(--text-sub); line-height: 1.6; }
+.del-note-list { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; }
+.del-note-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; font-size: 13px; line-height: 1.5; cursor: pointer; }
+.del-note-item + .del-note-item { border-top: 1px solid var(--border); }
+.del-note-item:hover { background: #f6f8fa; }
+.del-note-item input { margin-top: 3px; cursor: pointer; }
+.dsm-allrow { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-sub); margin-bottom: 4px; }
+.dsm-allrow input { width: 14px; height: 14px; margin: 0; cursor: pointer; }

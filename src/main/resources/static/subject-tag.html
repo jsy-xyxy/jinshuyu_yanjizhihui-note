@@ -75,6 +75,21 @@
     </div>
   </div>
 
+  <!-- 删除科目弹窗：罗列科目下的笔记，支持全部删除或部分删除 -->
+  <div class="modal-mask" id="delSubModal">
+    <div class="modal">
+      <h3 id="dsmTitle">删除科目</h3>
+      <p class="dsm-hint" id="dsmHint"></p>
+      <div class="del-note-list" id="dsmList"></div>
+      <div class="dsm-allrow"><input type="checkbox" id="dsmAll" checked><label for="dsmAll">全选 / 取消全选</label></div>
+      <div class="actions">
+        <button class="btn btn-secondary" data-close>取消</button>
+        <button class="btn btn-secondary" id="dsmPart">删除所选笔记</button>
+        <button class="btn btn-primary" id="dsmAllBtn">全部删除并删科目</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/api.js"></script>
   <script>
     /* ---------- 通用弹窗控制 ---------- */
@@ -159,37 +174,79 @@
     document.getElementById('smSave').onclick = saveSubject;
     document.getElementById('smName').addEventListener('keydown', e => { if (e.key === 'Enter') saveSubject(); });
 
+    /* 删除科目：
+       无活跃笔记 → 一次确认后连回收站里的相关笔记一并自动清除；
+       有活跃笔记 → 弹窗罗列笔记清单，可选「全部删除并删科目」或勾选「删除所选笔记」（所选先进回收站，可恢复） */
+    let delSubId = null;
+    let delSubNotes = [];
+
     async function delSubject(id) {
-      // 先看活跃笔记数：还有笔记时直接弹窗说明，不再让后端拦截后 toast 一闪而过
+      delSubId = id;
       const cnt = subjectCountMap[id] || 0;
-      if (cnt > 0) {
-        await UI.alert('无法删除科目', '「' + (subjectNameMap[id] || '该科目') + '」名下还有 ' + cnt + ' 条笔记。请先删除这些笔记（可进回收站恢复后再删），或编辑笔记改挂到其他科目。');
+      if (cnt === 0) {
+        if (!await UI.confirm('删除科目', '确认删除科目「' + (subjectNameMap[id] || '') + '」？若回收站中还有该科目的笔记，将一并彻底清除，此操作不可恢复。')) return;
+        UI.loading(true, '删除中…');
+        try {
+          await Api.subjectDelete(id, true);
+          UI.toast('科目已删除');
+          await loadSubjects();
+        } catch (e) { UI.toast(e.message, 'error'); }
+        finally { UI.loading(false); }
         return;
       }
-      if (!await UI.confirm('删除科目', '确认删除该科目？删除后不可恢复。')) return;
+      UI.loading(true, '加载笔记清单…');
+      try {
+        delSubNotes = (await Api.noteList({ subjectId: id })) || [];
+      } catch (e) { UI.toast(e.message, 'error'); UI.loading(false); return; }
+      UI.loading(false);
+      if (!delSubNotes.length) { UI.toast('未取到笔记清单，请刷新页面后重试', 'error'); return; }
+      renderDelSubList();
+      openModal(delSubModal);
+    }
+
+    const delSubModal = document.getElementById('delSubModal');
+
+    function renderDelSubList() {
+      document.getElementById('dsmTitle').textContent = '删除科目「' + (subjectNameMap[delSubId] || '') + '」';
+      document.getElementById('dsmHint').textContent =
+        '该科目下有 ' + delSubNotes.length + ' 条笔记：可全部删除后一并删科目，也可先勾选删除部分。确认删科目时，相关笔记（含回收站中的）将彻底清除。';
+      document.getElementById('dsmList').innerHTML = delSubNotes.map(n =>
+        '<label class="del-note-item"><input type="checkbox" class="dsm-ck" value="' + n.id + '" checked><span>' +
+        escapeHtml((n.originalText || '').replace(/\s+/g, ' ').trim().slice(0, 50) || '（无原文）') + '</span></label>'
+      ).join('');
+      document.getElementById('dsmAll').checked = true;
+    }
+
+    function dsmCheckedIds() {
+      return Array.prototype.map.call(document.querySelectorAll('#dsmList .dsm-ck:checked'), c => c.value);
+    }
+
+    // 删除所选（或全部）笔记：删完若该科目已无活跃笔记则继续删科目（连带清空其回收站笔记），否则留在弹窗继续处理剩余
+    async function dsmDeleteThenMaybeSubject(delAll) {
+      const ids = delAll ? delSubNotes.map(n => String(n.id)) : dsmCheckedIds();
+      if (!ids.length) { UI.toast('请先勾选要删除的笔记', 'error'); return; }
       UI.loading(true, '删除中…');
       try {
-        await Api.subjectDelete(id);
-        UI.toast('科目已删除');
-        await loadSubjects();
-      } catch (e) {
-        // 科目本身没笔记、但回收站里还压着几条：给用户选择是否连回收站一起清掉
-        if (e.message && e.message.indexOf('回收站') >= 0) {
-          UI.loading(false);
-          if (await UI.confirm('清除回收站后删除', e.message + '。是否将回收站中的笔记一并彻底清除并删除科目？此操作不可恢复。')) {
-            UI.loading(true, '删除中…');
-            try {
-              await Api.subjectDelete(id, true);
-              UI.toast('科目及回收站中的笔记已删除');
-              await loadSubjects();
-            } catch (e2) { UI.toast(e2.message, 'error'); }
-            finally { UI.loading(false); }
-          }
-          return;
+        for (const nid of ids) await Api.noteDelete(nid);
+        const remain = (await Api.noteList({ subjectId: delSubId })) || [];
+        if (remain.length === 0) {
+          await Api.subjectDelete(delSubId, true);
+          closeModal(delSubModal);
+          UI.toast('笔记已删除，科目已一并删除');
+          await loadSubjects();
+        } else {
+          delSubNotes = remain;
+          renderDelSubList();
+          UI.toast('已删除 ' + ids.length + ' 条，该科目还剩 ' + remain.length + ' 条活跃笔记');
         }
-        UI.toast(e.message, 'error');
-      } finally { UI.loading(false); }
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
     }
+    document.getElementById('dsmAll').onchange = function () {
+      document.querySelectorAll('#dsmList .dsm-ck').forEach(c => { c.checked = this.checked; });
+    };
+    document.getElementById('dsmPart').onclick = () => dsmDeleteThenMaybeSubject(false);
+    document.getElementById('dsmAllBtn').onclick = () => dsmDeleteThenMaybeSubject(true);
 
     /* ---------- 标签 ---------- */
     const tagModal = document.getElementById('tagModal');
