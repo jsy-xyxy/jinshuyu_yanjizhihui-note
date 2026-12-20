@@ -47,6 +47,12 @@
         <label for="fKeyword">关键词</label>
         <input type="text" id="fKeyword" placeholder="搜索原文、来源或核心考点">
       </div>
+      <div class="field" style="max-width:110px">
+        <label>&nbsp;</label>
+        <label class="star-filter" style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer">
+          <input type="checkbox" id="fStar" style="width:auto"> <span style="color:#e6a23c">★ 只看星标</span>
+        </label>
+      </div>
       <div class="field">
         <label for="fSort">排序</label>
         <select id="fSort">
@@ -72,13 +78,14 @@
         <table class="data">
           <thead>
             <tr>
-              <th style="width:28%">摘抄原文</th>
+              <th style="width:27%">摘抄原文</th>
               <th style="width:11%">所属科目</th>
-              <th style="width:12%">标签</th>
-              <th style="width:22%">核心考点</th>
+              <th style="width:11%">标签</th>
+              <th style="width:21%">核心考点</th>
               <th style="width:7%">优先级</th>
               <th style="width:8%">掌握度</th>
-              <th style="width:12%">录入时间</th>
+              <th style="width:11%">录入时间</th>
+              <th style="width:4%">★</th>
             </tr>
           </thead>
           <tbody id="noteBody"></tbody>
@@ -179,7 +186,8 @@
         const params = {
           subjectId: document.getElementById('fSubject').value,
           tagId: document.getElementById('fTag').value,
-          keyword: document.getElementById('fKeyword').value.trim()
+          keyword: document.getElementById('fKeyword').value.trim(),
+          starred: document.getElementById('fStar').checked ? 1 : ''
         };
         const list = await Api.noteList(params);
         sortNotes(list);
@@ -224,7 +232,8 @@
             '<td>' + (n.aiCorePoint ? escapeHtml(n.aiCorePoint.slice(0, 40)) : '<span class="text-faint">未解析</span>') + '</td>' +
             '<td>' + levelTag(n.aiReviewLevel) + '</td>' +
             '<td>' + masteryTag(n.masteryStatus) + dueFlag + '</td>' +
-            '<td class="time" title="' + escapeHtml(String(n.createTime || '').replace('T', ' ')) + '">' + escapeHtml(fmtTime(n.createTime)) + '</td>';
+            '<td class="time" title="' + escapeHtml(String(n.createTime || '').replace('T', ' ')) + '">' + escapeHtml(fmtTime(n.createTime)) + '</td>' +
+            '<td class="star-cell"><span class="star-btn' + (n.starred === 1 ? ' on' : '') + '" data-star="' + n.id + '" title="' + (n.starred === 1 ? '取消星标' : '星标收藏') + '">★</span></td>';
           // 小细节：整行可点击进入详情，不必精确点中标题链接
           tr.addEventListener('click', () => { location.href = '/note-detail.html?id=' + n.id; });
           // 小功能：点科目/标签直接套用为筛选条件（不触发行跳转）
@@ -239,6 +248,17 @@
             document.getElementById('fTag').value = el.getAttribute('data-ft');
             loadNotes();
           });
+          // 小功能：星标切换（不触发行跳转）
+          const starBtn = tr.querySelector('[data-star]');
+          if (starBtn) starBtn.onclick = async e => {
+            e.stopPropagation();
+            const on = !starBtn.classList.contains('on');
+            try {
+              await Api.noteStar(starBtn.getAttribute('data-star'), on);
+              starBtn.classList.toggle('on', on);
+              UI.toast(on ? '已星标，可在筛选栏只看星标' : '已取消星标');
+            } catch (err) { UI.toast(err.message, 'error'); }
+          };
           body.appendChild(tr);
         });
       } catch (e) {
@@ -308,10 +328,13 @@
     document.getElementById('searchBtn').onclick = loadNotes;
     // 小细节：关键词输入框支持回车直接筛选
     document.getElementById('fKeyword').addEventListener('keydown', e => { if (e.key === 'Enter') loadNotes(); });
+    // 小功能：星标筛选勾选即生效
+    document.getElementById('fStar').onchange = loadNotes;
     document.getElementById('resetBtn').onclick = () => {
       document.getElementById('fSubject').value = '';
       document.getElementById('fTag').value = '';
       document.getElementById('fKeyword').value = '';
+      document.getElementById('fStar').checked = false;
       loadNotes();
     };
     document.getElementById('fKeyword').addEventListener('keydown', e => {

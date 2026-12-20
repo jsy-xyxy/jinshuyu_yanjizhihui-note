@@ -43,4 +43,7 @@ public interface KaoyanNoteMapper {
 
     /** 初始化/重排复习计划：AI 解析出优先级后设置下次复习时间 */
     int updateReviewSchedule(KaoyanNote note);
+
+    /** 星标切换：1=收藏重点题，0=取消 */
+    int updateStarred(@Param("id") Long id, @Param("starred") Integer starred);
 }

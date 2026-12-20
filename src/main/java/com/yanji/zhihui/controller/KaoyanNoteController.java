@@ -20,15 +20,17 @@ public class KaoyanNoteController {
         this.service = service;
     }
 
-    /** 多条件筛选：subjectId / tagId / keyword 均为可选 */
+    /** 多条件筛选：subjectId / tagId / keyword / starred 均为可选 */
     @GetMapping("/list")
     public Result<List<KaoyanNote>> list(@RequestParam(required = false) Long subjectId,
                                          @RequestParam(required = false) Long tagId,
-                                         @RequestParam(required = false) String keyword) {
+                                         @RequestParam(required = false) String keyword,
+                                         @RequestParam(required = false) Integer starred) {
         Map<String, Object> params = new HashMap<>();
         params.put("subjectId", subjectId);
         params.put("tagId", tagId);
         params.put("keyword", keyword);
+        params.put("starred", starred);
         return Result.ok(service.findByCondition(params));
     }
 
@@ -98,6 +100,19 @@ public class KaoyanNoteController {
         Map<String, Object> data = new HashMap<>();
         data.put("text", text);
         return Result.ok("识别完成", data);
+    }
+
+    /** 星标切换：收藏重点题，列表可一键只看星标 */
+    @PostMapping("/star")
+    public Result<?> star(@RequestParam Long id, @RequestParam boolean starred) {
+        service.toggleStar(id, starred);
+        return Result.ok(starred ? "已星标" : "已取消星标", null);
+    }
+
+    /** 学习统计总览：为统计看板提供聚合数据（纯本地计算，不调 AI） */
+    @GetMapping("/stats/overview")
+    public Result<Map<String, Object>> statsOverview() {
+        return Result.ok(service.statsOverview());
     }
 
 

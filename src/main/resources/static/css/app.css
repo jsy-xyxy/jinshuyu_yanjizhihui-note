@@ -503,3 +503,29 @@ body.immersive .recite-question { font-size: 30px; line-height: 1.6; }
 body.immersive .recite-answer { font-size: 19px; line-height: 1.8; }
 body.immersive .recite-hint { font-size: 14px; }
 body.immersive .recite-actions-tip { font-size: 13px; }
+
+/* ---------- 星标收藏 ---------- */
+.star-cell { text-align: center; }
+.star-btn { cursor: pointer; font-size: 18px; color: #d6dbe3; display: inline-block; transition: color .15s, transform .15s; user-select: none; }
+.star-btn:hover { transform: scale(1.25); color: #f5b942; }
+.star-btn.on { color: #f5b942; }
+
+/* ---------- 学习统计看板 ---------- */
+.stats-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.stat-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+.stat-card .v { font-size: 28px; font-weight: 700; color: var(--primary, #2C5282); line-height: 1.2; }
+.stat-card .l { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.stat-card .s { font-size: 12px; color: var(--text-faint, #9aa5b1); margin-top: 3px; }
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.stats-grid .card { min-height: 200px; }
+@media (max-width: 1000px) { .stats-cards { grid-template-columns: repeat(2, 1fr); } .stats-grid { grid-template-columns: 1fr; } }
+
+/* ---------- 学习统计看板 ---------- */
+.stats-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.stat-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+.stat-card .v { font-size: 28px; font-weight: 700; color: var(--primary, #2C5282); line-height: 1.2; }
+.stat-card .l { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.stat-card .s { font-size: 12px; color: var(--text-faint, #9aa5b1); margin-top: 3px; }
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.stats-grid .card { min-height: 200px; }
+@media (max-width: 1000px) { .stats-cards { grid-template-columns: repeat(2, 1fr); } .stats-grid { grid-template-columns: 1fr; } }

@@ -80,6 +80,7 @@ CREATE TABLE `kaoyan_note` (
   `last_review_time` DATETIME    DEFAULT NULL            COMMENT '上次复习时间',
   `next_review_time` DATETIME    DEFAULT NULL            COMMENT '下次复习时间（由AI优先级与掌握度推算）',
   `review_count`     INT         NOT NULL DEFAULT 0      COMMENT '累计复习次数',
+  `starred`          TINYINT(1)  NOT NULL DEFAULT 0      COMMENT '星标收藏：1=星标重点题',
   `create_time`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '录入时间',
   `update_time`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),

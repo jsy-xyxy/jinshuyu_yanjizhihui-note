@@ -23,6 +23,7 @@
         <result property="lastReviewTime" column="last_review_time"/>
         <result property="nextReviewTime" column="next_review_time"/>
         <result property="reviewCount" column="review_count"/>
+        <result property="starred" column="starred"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
         <result property="subjectName" column="subject_name"/>
@@ -35,7 +36,7 @@
         n.ai_core_point, n.ai_exam_type, n.ai_review_level,
         n.ai_mistake_tip, n.ai_confuse_hint,
         n.ai_core_point_orig, n.ai_exam_type_orig, n.ai_review_level_orig, n.ai_mistake_tip_orig,
-        n.mastery_status, n.last_review_time, n.next_review_time, n.review_count,
+        n.mastery_status, n.last_review_time, n.next_review_time, n.review_count, n.starred,
         n.create_time, n.update_time,
         s.subject_name,
         (SELECT GROUP_CONCAT(t.tag_name ORDER BY t.id SEPARATOR ',')
@@ -99,6 +100,11 @@
         UPDATE kaoyan_note SET next_review_time = #{nextReviewTime} WHERE id = #{id}
     </update>
 
+    <!-- 星标切换：重点题收藏 -->
+    <update id="updateStarred">
+        UPDATE kaoyan_note SET starred = #{starred} WHERE id = #{id}
+    </update>
+
     <!-- 今日待复习：已到期（含未排期但已解析的）笔记，必背优先、到期时间早的优先 -->
     <select id="findDueNotes" resultMap="NoteWithName">
         SELECT <include refid="noteColumns"/>
@@ -134,6 +140,9 @@
             </if>
             <if test="p.tagId != null and p.tagId != ''">
                 AND FIND_IN_SET(#{p.tagId}, n.tag_ids)
+            </if>
+            <if test="p.starred != null and p.starred != ''">
+                AND n.starred = #{p.starred}
             </if>
             <if test="p.keyword != null and p.keyword != ''">
                 AND (n.original_text LIKE CONCAT('%', #{p.keyword}, '%')

@@ -16,6 +16,7 @@
         <div class="sub"><a href="/index.html">返回工作台</a></div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-secondary" id="starBtn">☆ 星标</button>
         <button class="btn btn-secondary" id="exportBtn">导出复习卡片</button>
         <button class="btn btn-secondary" id="copyBtn">复制笔记</button>
         <a class="btn btn-secondary" id="reciteSubjectBtn" href="#">背诵本科目</a>
@@ -155,6 +156,7 @@
       try {
         const n = await Api.noteDetail(noteId);
         currentNote = n;
+        renderStarBtn();
         document.getElementById('reciteSubjectBtn').href = '/recite.html?subjectId=' + n.subjectId;
         document.getElementById('dSubject').textContent = subjectMap[n.subjectId] || '—';
         const names = (n.tagIds || '').split(',').filter(Boolean).map(id => tagMap[id]).filter(Boolean);
@@ -428,6 +430,24 @@
       if (e.key === 'Enter') relSearch();
     });
     document.getElementById('exportBtn').onclick = exportCard;
+    /** 星标切换：按当前笔记状态取反，按钮文案与图标同步 */
+    document.getElementById('starBtn').onclick = async () => {
+      if (!currentNote) { UI.toast('笔记尚未加载完成', 'error'); return; }
+      const on = currentNote.starred !== 1;
+      try {
+        await Api.noteStar(noteId, on);
+        currentNote.starred = on ? 1 : 0;
+        renderStarBtn();
+        UI.toast(on ? '已星标，工作台可只看星标' : '已取消星标');
+      } catch (e) { UI.toast(e.message, 'error'); }
+    };
+    function renderStarBtn() {
+      const on = currentNote && currentNote.starred === 1;
+      const btn = document.getElementById('starBtn');
+      btn.textContent = on ? '★ 已星标' : '☆ 星标';
+      btn.classList.toggle('btn-primary', !!on);
+      btn.classList.toggle('btn-secondary', !on);
+    }
     document.getElementById('editBtn').onclick = () => { location.href = '/note-form.html?id=' + noteId; };
     document.getElementById('deleteBtn').onclick = async () => {
       if (!await UI.confirm('删除笔记', '删除后不可恢复，确认删除这条笔记吗？')) return;

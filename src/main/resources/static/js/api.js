@@ -85,6 +85,10 @@ const Api = {
   dueNotes()       { return this.get('/api/business/note/review/due'); },
   /** 拍照/粘贴 OCR：image 为 dataURL，返回识别文本 */
   noteOcr(image)   { return this.post('/api/business/note/ocr', { image }); },
+  /** 星标切换 */
+  noteStar(id, starred) { return this.post('/api/business/note/star?id=' + id + '&starred=' + starred); },
+  /** 学习统计总览 */
+  statsOverview()  { return this.get('/api/business/note/stats/overview'); },
   noteMarkReviewed(id, mastery) {
     const q = new URLSearchParams();
     q.set('id', id);
@@ -170,6 +174,7 @@ const UI = {
       '<div class="brand">研记智汇<small>考研考点智能摘抄整理系统</small></div>' +
       '<nav>' +
         '<a href="/index.html" data-k="note">笔记工作台</a>' +
+        '<a href="/stats.html" data-k="stats">学习统计</a>' +
         '<a href="/subject-tag.html" data-k="subject-tag">科目与标签</a>' +
       '</nav>' +
       '<div class="user"><span>' + escapeHtml(name) + '</span>' +

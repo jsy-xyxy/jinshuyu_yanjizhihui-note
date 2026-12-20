@@ -50,4 +50,10 @@ public interface KaoyanNoteService {
 
     /** 拍照/粘贴图片 OCR：调用视觉模型识别文字，返回纯文本（不写库） */
     String ocrExtract(String imageDataUrl);
+
+    /** 星标切换：重点题收藏/取消 */
+    void toggleStar(Long id, boolean starred);
+
+    /** 学习统计总览：总览卡片 + 科目分布 + 掌握度分布 + 近14天录入 + 未来14天复习压力（内存聚合） */
+    Map<String, Object> statsOverview();
 }

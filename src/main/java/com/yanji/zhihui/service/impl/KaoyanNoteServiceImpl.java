@@ -321,6 +321,89 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         return aiClient.chatVision("你是考研笔记的文字录入助手，只负责忠实转写图片中的文字。", imageDataUrl);
     }
 
+    @Override
+    public void toggleStar(Long id, boolean starred) {
+        if (mapper.updateStarred(id, starred ? 1 : 0) == 0) {
+            throw new IllegalStateException("笔记不存在或已删除");
+        }
+    }
+
+    @Override
+    public Map<String, Object> statsOverview() {
+        // 数据量为个人笔记规模，直接全量查出后内存聚合，避免逐项 COUNT 往返
+        List<KaoyanNote> all = mapper.findByCondition(new HashMap<>());
+        Map<String, Object> r = new HashMap<>();
+        r.put("total", all.size());
+
+        int parsed = 0, starred = 0, reviews = 0, must = 0, fam = 0, know = 0;
+        Map<String, Integer> mastery = new HashMap<>();
+        mastery.put("未掌握", 0); mastery.put("巩固中", 0); mastery.put("已掌握", 0);
+        Map<String, Integer> bySubject = new HashMap<>();
+        java.text.SimpleDateFormat dayFmt = new java.text.SimpleDateFormat("yyyy-MM-dd");
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        String today = dayFmt.format(cal.getTime());
+        java.util.Set<String> activeDays = new java.util.HashSet<>();
+        Map<String, Integer> created = new HashMap<>();
+        Map<String, Integer> due = new HashMap<>();
+
+        for (KaoyanNote n : all) {
+            if (n.getAiCorePoint() != null && !n.getAiCorePoint().trim().isEmpty()) parsed++;
+            if (n.getStarred() != null && n.getStarred() == 1) starred++;
+            if (n.getReviewCount() != null) reviews += n.getReviewCount();
+            String lv = n.getAiReviewLevel();
+            if ("必背".equals(lv)) must++; else if ("熟悉".equals(lv)) fam++; else if ("了解".equals(lv)) know++;
+            mastery.merge(n.getMasteryStatus(), 1, Integer::sum);
+            String sub = n.getSubjectName() != null ? n.getSubjectName() : "未分类";
+            bySubject.merge(sub, 1, Integer::sum);
+            String cd = dayFmt.format(n.getCreateTime());
+            created.merge(cd, 1, Integer::sum);
+            activeDays.add(cd);
+            if (n.getNextReviewTime() != null) {
+                due.merge(dayFmt.format(n.getNextReviewTime()), 1, Integer::sum);
+            }
+        }
+
+        // 连续学习天数：从今天（或昨天，允许今天还没学）往前数连续有录入记录的天数
+        int streak = 0;
+        cal = java.util.Calendar.getInstance();
+        if (!activeDays.contains(today)) cal.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        while (activeDays.contains(dayFmt.format(cal.getTime()))) {
+            streak++;
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        }
+
+        // 近14天录入 + 未来14天到期，补齐空缺天
+        List<Map<String, Object>> createdTrend = new ArrayList<>();
+        List<Map<String, Object>> dueTrend = new ArrayList<>();
+        for (int i = 13; i >= 0; i--) {
+            cal = java.util.Calendar.getInstance();
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -i);
+            String d = dayFmt.format(cal.getTime());
+            Map<String, Object> m = new HashMap<>();
+            m.put("date", d); m.put("count", created.getOrDefault(d, 0));
+            createdTrend.add(m);
+        }
+        for (int i = 0; i < 14; i++) {
+            cal = java.util.Calendar.getInstance();
+            cal.add(java.util.Calendar.DAY_OF_YEAR, i);
+            String d = dayFmt.format(cal.getTime());
+            Map<String, Object> m = new HashMap<>();
+            m.put("date", d); m.put("count", due.getOrDefault(d, 0));
+            dueTrend.add(m);
+        }
+
+        r.put("parsed", parsed);
+        r.put("starred", starred);
+        r.put("totalReviews", reviews);
+        r.put("streakDays", streak);
+        r.put("level", java.util.Map.of("必背", must, "熟悉", fam, "了解", know));
+        r.put("mastery", mastery);
+        r.put("bySubject", bySubject);
+        r.put("createdTrend", createdTrend);
+        r.put("dueTrend", dueTrend);
+        return r;
+    }
+
     /** 间隔核心公式：与 calcNextReview、previewReviewPlan 共用，保证排期与预测曲线一致 */    private static double intervalDays(int baseDays, String mastery, int repetitions) {
         double growth;
         int reps = repetitions;

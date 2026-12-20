@@ -40,6 +40,8 @@ public class KaoyanNote {
     /** 由 AI 优先级与掌握度推算 */
     private Date nextReviewTime;
     private Integer reviewCount;
+    /** 星标收藏：1=重点题 */
+    private Integer starred;
 
     /* ===== 派生字段：是否人工校正过，仅前端展示，非表字段 ===== */
     private Boolean coreCorrected;
