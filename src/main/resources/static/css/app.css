@@ -187,7 +187,8 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 }
 
 /* ---------- 详情字段 ---------- */
-.detail-section { padding: 20px 22px; margin-bottom: 16px; }
+.detail-block { margin-bottom: 16px; }
+.card-h-actions { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
 .detail-section h2 {
   font-size: 15px; font-weight: 600; margin-bottom: 14px;
   padding-bottom: 10px; border-bottom: 1px solid var(--border);
@@ -469,7 +470,6 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 .modal .field { display: block; margin-bottom: 14px; }
 .modal .field label { display: block; font-size: 13px; color: var(--text-sub); margin-bottom: 6px; }
 .modal .field input { width: 100%; }
-.modal .req { color: #C0392B; }
 
 /* ---------- 列表表格列宽保护（防止窄列被压成竖排） ---------- */
 table.data { table-layout: fixed; word-wrap: break-word; }
@@ -512,20 +512,36 @@ body.immersive .recite-actions-tip { font-size: 13px; }
 
 /* ---------- 学习统计看板 ---------- */
 .stats-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
-.stat-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
-.stat-card .v { font-size: 28px; font-weight: 700; color: var(--primary, #2C5282); line-height: 1.2; }
-.stat-card .l { font-size: 14px; font-weight: 600; margin-top: 6px; }
-.stat-card .s { font-size: 12px; color: var(--text-faint, #9aa5b1); margin-top: 3px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); }
+.stat-card .v { font-size: 26px; font-weight: 600; color: var(--primary); line-height: 1.2; }
+.stat-card .l { font-size: 14px; font-weight: 500; margin-top: 6px; }
+.stat-card .s { font-size: 12px; color: var(--text-faint); margin-top: 3px; }
 .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .stats-grid .card { min-height: 200px; }
 @media (max-width: 1000px) { .stats-cards { grid-template-columns: repeat(2, 1fr); } .stats-grid { grid-template-columns: 1fr; } }
 
-/* ---------- 学习统计看板 ---------- */
-.stats-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
-.stat-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
-.stat-card .v { font-size: 28px; font-weight: 700; color: var(--primary, #2C5282); line-height: 1.2; }
-.stat-card .l { font-size: 14px; font-weight: 600; margin-top: 6px; }
-.stat-card .s { font-size: 12px; color: var(--text-faint, #9aa5b1); margin-top: 3px; }
-.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.stats-grid .card { min-height: 200px; }
-@media (max-width: 1000px) { .stats-cards { grid-template-columns: repeat(2, 1fr); } .stats-grid { grid-template-columns: 1fr; } }
+/* ---------- 卡片统一头（标题 + 说明/操作，全站一致） ---------- */
+.card-h {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid var(--border); gap: 12px;
+}
+.card-h .t { font-size: 15px; font-weight: 600; }
+.card-h .s { font-size: 12px; color: var(--text-faint); }
+.card-b { padding: 16px 20px; }
+.chart-mini { font-size: 13px; font-weight: 500; color: var(--text-sub); margin-bottom: 8px; }
+
+/* 详情页小节头（h2 + 右侧说明），替代内联样式 */
+.detail-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.detail-h h2 { border: none; padding: 0; margin: 0; }
+.detail-h .s { font-size: 12px; color: var(--text-faint); white-space: nowrap; }
+
+/* 必填星号（全局，不再只在弹窗内） */
+.req { color: var(--danger); }
+
+/* 工作台筛选栏：星标勾选（与输入框底边对齐，去掉占位 label） */
+.field-check {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; font-size: 13px; color: var(--text);
+  cursor: pointer; user-select: none; white-space: nowrap;
+}
+.field-check input { width: 14px; height: 14px; margin: 0; cursor: pointer; }

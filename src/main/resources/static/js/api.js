@@ -63,6 +63,7 @@ const Api = {
     if (params.subjectId) q.set('subjectId', params.subjectId);
     if (params.tagId) q.set('tagId', params.tagId);
     if (params.keyword) q.set('keyword', params.keyword);
+    if (params.starred) q.set('starred', params.starred);
     return this.get('/api/business/note/list?' + q.toString());
   },
   noteDetail(id)   { return this.get('/api/business/note/detail?id=' + id); },

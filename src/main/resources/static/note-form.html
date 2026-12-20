@@ -19,11 +19,11 @@
 
     <div class="card form-card">
       <div class="form-row">
-        <label for="originalText">摘抄原文 <span style="color:var(--danger)">*</span></label>
+        <label for="originalText">摘抄原文 <span class="req">*</span></label>
         <div class="row-between" style="margin-bottom:6px">
-          <span class="text-faint" style="font-size:12px">可直接粘贴截图（Ctrl+V）或点击按钮拍照识别，识别结果请人工校对</span>
+          <span class="text-faint" style="font-size:12px">支持粘贴图片或拍照识别文字，保存前请核对</span>
           <div class="row" style="gap:8px">
-            <button type="button" class="btn btn-secondary" id="btnOcrFile" style="font-size:13px;padding:6px 12px">拍照 / 选图识别</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnOcrFile">拍照 / 选图识别</button>
             <input type="file" id="ocrFile" accept="image/*" capture="environment" class="hidden">
           </div>
         </div>
@@ -38,7 +38,7 @@
       </div>
 
       <div class="form-row">
-        <label for="subjectId">所属科目 <span style="color:var(--danger)">*</span></label>
+        <label for="subjectId">所属科目 <span class="req">*</span></label>
         <select id="subjectId"><option value="">请选择科目</option></select>
         <div class="err" id="errSubject">请选择所属科目</div>
       </div>
@@ -51,7 +51,7 @@
       <!-- 编辑现有笔记时显示：人工修改 AI 字段以修正幻觉 -->
       <div id="aiEditBox" class="hidden" style="border-top:1px solid var(--border);padding-top:18px;margin-top:6px">
         <div style="font-size:14px;font-weight:500;margin-bottom:4px">修改智能解析结果</div>
-        <div class="text-faint" style="font-size:12px;margin-bottom:16px">AI 生成内容可能不准确，可在此手动修正后保存</div>
+        <div class="text-faint" style="font-size:12px;margin-bottom:16px">以下内容由智能解析生成，可在此手动修正</div>
 
         <div class="form-row">
           <label for="aiCorePoint">核心考点</label>

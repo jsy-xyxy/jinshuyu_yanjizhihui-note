@@ -13,7 +13,7 @@
     <div class="page-head">
       <div>
         <h1>笔记工作台</h1>
-        <div class="sub">归集教材摘抄与真题错题，按科目、标签快速筛选复习</div>
+        <div class="sub">整理教材摘抄与真题错题，支持按科目、标签和关键词筛选</div>
       </div>
       <button class="btn btn-primary" id="addNoteBtn">新增笔记</button>
     </div>
@@ -23,10 +23,10 @@
       <div class="review-head">
         <div>
           <h2>今日待复习</h2>
-          <div class="text-sub" style="font-size:12px">按 AI 优先级设定基础间隔，结合间隔重复算法动态推算下次复习；记得越牢间隔越长</div>
+          <div class="text-sub" style="font-size:12px">到期笔记自动排入今日，复习后按掌握程度安排下次时间</div>
         </div>
         <div class="row-between" style="gap:10px">
-          <a class="btn btn-primary btn-sm" id="reciteBtn" href="/recite.html" title="翻面卡片背诵，反馈自动更新排期">开始背诵</a>
+          <a class="btn btn-primary btn-sm" id="reciteBtn" href="/recite.html">开始背诵</a>
           <span class="review-count" id="dueCount">—</span>
         </div>
       </div>
@@ -47,12 +47,9 @@
         <label for="fKeyword">关键词</label>
         <input type="text" id="fKeyword" placeholder="搜索原文、来源或核心考点">
       </div>
-      <div class="field" style="max-width:110px">
-        <label>&nbsp;</label>
-        <label class="star-filter" style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer">
-          <input type="checkbox" id="fStar" style="width:auto"> <span style="color:#e6a23c">★ 只看星标</span>
-        </label>
-      </div>
+      <label class="field-check">
+        <input type="checkbox" id="fStar"> 只看星标
+      </label>
       <div class="field">
         <label for="fSort">排序</label>
         <select id="fSort">
@@ -65,7 +62,7 @@
       <div class="actions">
         <button class="btn btn-primary" id="searchBtn">筛选</button>
         <button class="btn btn-secondary" id="resetBtn">重置</button>
-        <button class="btn btn-secondary" id="exportCsvBtn" title="导出全部笔记为 CSV，可导入 Excel/表格软件">导出备份</button>
+        <button class="btn btn-secondary" id="exportCsvBtn" title="导出为 CSV 文件">导出备份</button>
       </div>
     </div>
 
@@ -141,7 +138,7 @@
       mask.innerHTML =
         '<div class="modal">' +
         '<h3>记录本次复习</h3>' +
-        '<p>选择你当前的掌握程度，系统会据此推算下次复习时间</p>' +
+        '<p>选择当前掌握程度，下次复习时间将相应调整</p>' +
         '<div class="mastery-choices">' +
           '<button class="btn btn-secondary" data-m="未掌握">未掌握</button>' +
           '<button class="btn btn-primary" data-m="巩固中">巩固中</button>' +
@@ -337,9 +334,6 @@
       document.getElementById('fStar').checked = false;
       loadNotes();
     };
-    document.getElementById('fKeyword').addEventListener('keydown', e => {
-      if (e.key === 'Enter') loadNotes();
-    });
     document.getElementById('addNoteBtn').onclick = () => { location.href = '/note-form.html'; };
 
     (async () => {
