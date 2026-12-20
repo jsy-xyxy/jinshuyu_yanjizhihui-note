@@ -68,7 +68,7 @@ public class AiClient {
     public String chatVision(String systemPrompt, String imageDataUrl) {
         requireApiKey();
         if (visionModel == null || visionModel.trim().isEmpty()) {
-            throw new IllegalStateException("OCR 需要视觉模型：请在 application-local.yml 配置 ai.vision-model（如 qwen-vl-plus、glm-4v-flash）");
+            throw new IllegalStateException("OCR 需要视觉模型：请配置 ai.vision-model（默认 glm-4.6v-flash，免费）");
         }
         if (imageDataUrl == null || !imageDataUrl.startsWith("data:image/")) {
             throw new IllegalStateException("图片格式无效，请上传 png/jpg 图片");
@@ -102,7 +102,7 @@ public class AiClient {
     private void requireApiKey() {
         if (apiKey == null || apiKey.trim().isEmpty()
                 || apiKey.startsWith("你的") || apiKey.contains("填写")) {
-            throw new IllegalStateException("尚未配置大模型密钥，请在 application-local.yml 中填写 ai.api-key 后重启");
+            throw new IllegalStateException("尚未配置大模型密钥：请到智谱开放平台 bigmodel.cn 免费注册并创建 API Key，粘贴到「研记智汇 - 一键启动.vbs」的 AI_API_KEY 引号内，再双击重启");
         }
     }
 
