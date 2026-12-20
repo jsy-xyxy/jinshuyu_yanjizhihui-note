@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>背诵模式 —— 研记智汇</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <script>document.addEventListener('DOMContentLoaded', function () { UI.renderTopbar('recite'); });</script>
+
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>背诵模式</h1>
+        <div class="sub" id="queueDesc">加载队列…</div>
+      </div>
+      <div class="row-between">
+        <span class="recite-progress" id="progress">— / —</span>
+        <a class="btn btn-secondary" href="/index.html">退出背诵</a>
+      </div>
+    </div>
+
+    <!-- 卡片区：点击/空格翻面 -->
+    <div id="cardArea">
+      <div class="flip-scene" id="flipScene">
+        <div class="flip-inner" id="flipInner">
+          <!-- 正面：先回忆，再看答案 -->
+          <div class="flip-face flip-front">
+            <div class="recite-meta" id="frontMeta"></div>
+            <div class="recite-question" id="frontBody"></div>
+            <div class="recite-hint">先回忆相关内容，点击卡片或按空格键翻面核对</div>
+          </div>
+          <!-- 背面：原文 + 易错 + 混淆 -->
+          <div class="flip-face flip-back">
+            <div class="recite-meta" id="backMeta"></div>
+            <div class="recite-answer" id="backBody"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 掌握度反馈：写入复习排期，联动间隔重复算法 -->
+      <div class="recite-actions card" id="feedbackBar">
+        <div class="recite-actions-tip">核对后按真实记忆情况反馈，系统将据此调整下次复习间隔</div>
+        <div class="recite-btns">
+          <button class="btn btn-danger" id="btnForgot">没记住（间隔缩短并尽快重现）</button>
+          <button class="btn btn-secondary" id="btnSoSo">巩固中</button>
+          <button class="btn btn-primary" id="btnGot">记住了（间隔拉长）</button>
+        </div>
+        <div class="recite-nav">
+          <button class="btn btn-secondary" id="btnPrev">← 上一张</button>
+          <button class="btn btn-secondary" id="btnNext">下一张 →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 空队列 / 完成 / 加载失败 状态 -->
+    <div id="stateArea"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    let queue = [], idx = 0, revealed = false, subjects = [];
+
+    function esc(s) { return escapeHtml(s); }
+
+    function setState(html) {
+      document.getElementById('cardArea').classList.add('hidden');
+      document.getElementById('stateArea').innerHTML = html;
+    }
+
+    function buildQueueFromList(list) { return list || []; }
+
+    /* ---------- 渲染 ---------- */
+    function render() {
+      if (!queue.length) return;
+      const n = queue[idx];
+      revealed = params.get('reveal') === '1'; // 支持直达答案视图（用于演示/截图）
+      const inner = document.getElementById('flipInner');
+      inner.classList.toggle('no-anim', revealed); // 直达答案时跳过翻转动画
+      inner.classList.toggle('flipped', revealed);
+
+      document.getElementById('progress').textContent = (idx + 1) + ' / ' + queue.length;
+      document.getElementById('btnPrev').disabled = idx === 0;
+      document.getElementById('btnNext').disabled = idx === queue.length - 1;
+
+      const levelTag = n.aiReviewLevel
+        ? '<span class="level-tag ' + (n.aiReviewLevel === '必背' ? 'lv-must' : (n.aiReviewLevel === '熟悉' ? 'lv-fam' : 'lv-know')) + '">' + esc(n.aiReviewLevel) + '</span>'
+        : '<span class="text-faint">未排期</span>';
+      const metaHtml = '<span class="tag-chip">' + esc(n.subjectName || '未分类') + '</span>' + levelTag +
+        (n.tagNames ? '<span class="text-faint recite-tags">' + esc(n.tagNames) + '</span>' : '');
+      document.getElementById('frontMeta').innerHTML = metaHtml;
+      document.getElementById('backMeta').innerHTML = metaHtml;
+
+      // 正面：优先用 AI 提炼的考点提问；无 AI 结果时退回摘抄前 60 字
+      const q = n.aiCorePoint
+        ? '<div class="recite-core">' + esc(n.aiCorePoint) + '</div>' +
+          '<div class="recite-source">来源：' + esc(n.sourceInfo || '未填写') + '</div>'
+        : '<div class="recite-core">' + esc((n.originalText || '').replace(/\s+/g, ' ').slice(0, 60)) + (n.originalText && n.originalText.length > 60 ? '…' : '') + '</div>' +
+          '<div class="recite-source text-faint">该笔记尚未解析核心考点，正面仅展示摘抄片段</div>';
+      document.getElementById('frontBody').innerHTML = q;
+
+      // 背面：原文 + 易错陷阱 + 混淆提示（均为用户自己摘抄/AI 已落库内容）
+      let back = '<div class="recite-original">' + esc(n.originalText || '（无原文）') + '</div>';
+      if (n.aiMistakeTip) {
+        back += '<div class="recite-block"><div class="recite-block-t">易错 &amp; 陷阱</div>' + esc(n.aiMistakeTip) + '</div>';
+      }
+      if (n.aiConfuseHint) {
+        back += '<div class="recite-block"><div class="recite-block-t">易混淆方向</div>' + esc(n.aiConfuseHint) + '</div>';
+      }
+      document.getElementById('backBody').innerHTML = back;
+    }
+
+    function flip() {
+      if (!queue.length) return;
+      revealed = !revealed;
+      document.getElementById('flipInner').classList.toggle('flipped', revealed);
+    }
+
+    /* ---------- 反馈：写库并联动排期 ---------- */
+    async function feedback(mastery) {
+      const n = queue[idx];
+      UI.loading(true, '已记录，正在更新复习排期…');
+      try {
+        await Api.noteMarkReviewed(n.id, mastery);
+        UI.toast('已记录「' + mastery + '」，下次复习时间已按间隔算法更新');
+        if (idx < queue.length - 1) { idx++; render(); }
+        else finish();
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    }
+
+    function finish() {
+      setState('<div class="card"><div class="empty"><div class="icon">✓</div><p>本组背诵完成</p>' +
+        '<div class="tip">掌握度反馈已写入复习排期，到期笔记会出现在工作台「今日待复习」</div>' +
+        '<div style="margin-top:12px"><a class="btn btn-primary" href="/index.html">返回工作台</a></div></div></div>');
+    }
+
+    /* ---------- 初始化：确定背诵队列 ---------- */
+    async function init() {
+      UI.loading(true, '加载背诵队列…');
+      try {
+        subjects = await Api.subjectList();
+        let list, desc;
+        if (params.get('subjectId')) {
+          const sid = params.get('subjectId');
+          const s = subjects.find(x => x.id == sid);
+          list = buildQueueFromList(await Api.noteList({ subjectId: sid }));
+          desc = '科目「' + (s ? s.subjectName : sid) + '」全部笔记 · 共 ' + list.length + ' 张';
+        } else {
+          list = buildQueueFromList(await Api.dueNotes());
+          desc = '今日待复习（由 AI 优先级与间隔重复算法排期） · 共 ' + list.length + ' 张';
+        }
+        document.getElementById('queueDesc').textContent = desc;
+        if (!list.length) {
+          setState('<div class="card"><div class="empty"><div class="icon">≡</div><p>没有需要背诵的笔记</p>' +
+            '<div class="tip">' + (params.get('subjectId') ? '该科目暂无笔记' : '今日没有到期的复习任务，继续保持') + '</div>' +
+            '<div style="margin-top:12px"><a class="btn btn-primary" href="/index.html">返回工作台</a></div></div></div>');
+          return;
+        }
+        queue = list;
+        document.getElementById('cardArea').classList.remove('hidden');
+        render();
+      } catch (e) {
+        setState('<div class="card"><div class="empty"><div class="icon">!</div><p>加载失败</p><div class="tip">' + esc(e.message) + '</div></div></div>');
+      } finally { UI.loading(false); }
+    }
+
+    /* ---------- 事件 ---------- */
+    document.getElementById('flipScene').onclick = flip;
+    document.getElementById('btnPrev').onclick = () => { if (idx > 0) { idx--; render(); } };
+    document.getElementById('btnNext').onclick = () => { if (idx < queue.length - 1) { idx++; render(); } };
+    document.getElementById('btnForgot').onclick = () => feedback('未掌握');
+    document.getElementById('btnSoSo').onclick  = () => feedback('巩固中');
+    document.getElementById('btnGot').onclick   = () => feedback('已掌握');
+
+    document.addEventListener('keydown', e => {
+      if (!queue.length) return;
+      if (e.code === 'Space') { e.preventDefault(); flip(); }
+      else if (e.key === 'ArrowLeft' && idx > 0) { idx--; render(); }
+      else if (e.key === 'ArrowRight' && idx < queue.length - 1) { idx++; render(); }
+    });
+
+    init();
+  </script>
+</body>
+</html>

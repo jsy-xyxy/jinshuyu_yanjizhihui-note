@@ -415,3 +415,44 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 .mt-0 { margin-top: 0; } .mt-16 { margin-top: 16px; } .mb-0 { margin-bottom: 0; }
 .text-sub { color: var(--text-sub); } .text-faint { color: var(--text-faint); }
 .hidden { display: none !important; }
+
+/* ---------- 创新点：背诵模式（卡片翻转） ---------- */
+.recite-progress { font-size: 14px; color: var(--text-sub); white-space: nowrap; }
+
+.flip-scene { perspective: 1600px; cursor: pointer; }
+.flip-inner {
+  position: relative; transition: transform 0.45s ease;
+  transform-style: preserve-3d;
+}
+.flip-inner.flipped { transform: rotateY(180deg); }
+.flip-face {
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 26px 30px; display: flex; flex-direction: column; min-height: 340px;
+}
+.flip-front { position: relative; }
+.flip-back { position: absolute; inset: 0; transform: rotateY(180deg); overflow-y: auto; }
+
+.recite-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.recite-tags { font-size: 12px; }
+.recite-question { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.recite-core { font-size: 19px; font-weight: 600; line-height: 1.65; color: var(--text); }
+.recite-source { margin-top: 14px; font-size: 13px; color: var(--text-sub); }
+.recite-hint { margin-top: 22px; padding-top: 14px; border-top: 1px dashed var(--border);
+  font-size: 12.5px; color: var(--text-faint); text-align: center; }
+
+.recite-answer { flex: 1; }
+.recite-original {
+  font-size: 15px; line-height: 1.9; color: var(--text);
+  background: var(--primary-soft); border-radius: 8px; padding: 14px 16px; white-space: pre-wrap;
+}
+.recite-block { margin-top: 14px; font-size: 13.5px; line-height: 1.8; color: var(--text-sub); white-space: pre-wrap; }
+.recite-block-t { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+
+.recite-actions { margin-top: 16px; }
+.recite-actions-tip { font-size: 12.5px; color: var(--text-faint); margin-bottom: 12px; }
+.recite-btns { display: flex; gap: 12px; flex-wrap: wrap; }
+.recite-btns .btn { flex: 1; min-width: 180px; }
+.recite-nav { display: flex; gap: 12px; margin-top: 12px; }
+.recite-nav .btn { flex: 1; }
+.flip-inner.no-anim { transition: none; }

@@ -17,6 +17,7 @@
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn btn-secondary" id="exportBtn">导出复习卡片</button>
+        <a class="btn btn-secondary" id="reciteSubjectBtn" href="#">背诵本科目</a>
         <button class="btn btn-secondary" id="editBtn">编辑笔记</button>
         <button class="btn btn-danger" id="deleteBtn">删除</button>
       </div>
@@ -153,6 +154,7 @@
       try {
         const n = await Api.noteDetail(noteId);
         currentNote = n;
+        document.getElementById('reciteSubjectBtn').href = '/recite.html?subjectId=' + n.subjectId;
         document.getElementById('dSubject').textContent = subjectMap[n.subjectId] || '—';
         const names = (n.tagIds || '').split(',').filter(Boolean).map(id => tagMap[id]).filter(Boolean);
         document.getElementById('dTags').innerHTML = names.length
