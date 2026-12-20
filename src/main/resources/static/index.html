@@ -59,13 +59,13 @@
         <table class="data">
           <thead>
             <tr>
-              <th style="width:34%">摘抄原文</th>
-              <th style="width:14%">所属科目</th>
-              <th style="width:16%">标签</th>
-              <th style="width:18%">核心考点</th>
-              <th style="width:8%">优先级</th>
-              <th style="width:10%">掌握度</th>
-              <th style="width:14%">录入时间</th>
+              <th style="width:37%">摘抄原文</th>
+              <th style="width:12%">所属科目</th>
+              <th style="width:13%">标签</th>
+              <th style="width:14%">核心考点</th>
+              <th style="width:6%">优先级</th>
+              <th style="width:7%">掌握度</th>
+              <th style="width:11%">录入时间</th>
             </tr>
           </thead>
           <tbody id="noteBody"></tbody>
@@ -198,7 +198,7 @@
             '<td>' + (n.aiCorePoint ? escapeHtml(n.aiCorePoint.slice(0, 40)) : '<span class="text-faint">未解析</span>') + '</td>' +
             '<td>' + levelTag(n.aiReviewLevel) + '</td>' +
             '<td>' + masteryTag(n.masteryStatus) + '</td>' +
-            '<td class="text-sub">' + escapeHtml(fmtTime(n.createTime)) + '</td>';
+            '<td class="time">' + escapeHtml(fmtTime(n.createTime)) + '</td>';
           body.appendChild(tr);
         });
       } catch (e) {
@@ -210,7 +210,8 @@
 
     function fmtTime(t) {
       if (!t) return '—';
-      return String(t).replace('T', ' ').slice(0, 16);
+      // 短格式：12-08 12:06，保证窄列内不换行
+      return String(t).replace('T', ' ').slice(5, 16);
     }
 
     function levelTag(level) {

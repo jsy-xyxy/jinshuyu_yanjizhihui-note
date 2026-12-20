@@ -470,3 +470,9 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 .modal .field label { display: block; font-size: 13px; color: var(--text-sub); margin-bottom: 6px; }
 .modal .field input { width: 100%; }
 .modal .req { color: #C0392B; }
+
+/* ---------- 列表表格列宽保护（防止窄列被压成竖排） ---------- */
+table.data { table-layout: fixed; word-wrap: break-word; }
+table.data td { overflow-wrap: break-word; }
+table.data td.time { font-size: 13px; white-space: nowrap; color: var(--text-sub); }
+.tag-chip, .level-tag, .mastery-tag, .badge { white-space: nowrap; }
