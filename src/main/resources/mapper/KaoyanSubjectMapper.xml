@@ -32,12 +32,12 @@
     </select>
 
     <select id="countNotesBySubjectId" parameterType="long" resultType="int">
-        SELECT COUNT(*) FROM kaoyan_note WHERE subject_id = #{subjectId}
+        SELECT COUNT(*) FROM kaoyan_note WHERE subject_id = #{subjectId} AND deleted = 0
     </select>
 
     <select id="countNotesGroupBySubject" resultType="map">
         SELECT subject_id AS subjectId, COUNT(*) AS cnt
-        FROM kaoyan_note GROUP BY subject_id
+        FROM kaoyan_note WHERE deleted = 0 GROUP BY subject_id
     </select>
 
 </mapper>

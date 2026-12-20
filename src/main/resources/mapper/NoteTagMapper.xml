@@ -28,7 +28,7 @@
     </select>
 
     <select id="countNotesUsingTag" parameterType="long" resultType="int">
-        SELECT COUNT(*) FROM kaoyan_note WHERE FIND_IN_SET(#{id}, tag_ids)
+        SELECT COUNT(*) FROM kaoyan_note WHERE FIND_IN_SET(#{id}, tag_ids) AND deleted = 0
     </select>
 
 </mapper>

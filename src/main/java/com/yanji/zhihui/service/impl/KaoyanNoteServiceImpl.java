@@ -111,7 +111,8 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
     public void saveAnnotation(Long noteId, String annotation) {
         KaoyanNote extra = new KaoyanNote();
         extra.setId(noteId);
-        extra.setUserAnnotation(annotation == null || annotation.trim().isEmpty() ? null : annotation.trim());
+        // 空批注存空串而非 null：updateExtras 的 <set> 需要至少一个字段，全 null 会拼出非法 SQL
+        extra.setUserAnnotation(annotation == null ? "" : annotation.trim());
         mapper.updateExtras(extra);
     }
 

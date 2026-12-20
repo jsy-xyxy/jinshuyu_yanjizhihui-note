@@ -84,7 +84,7 @@
         <span class="card-h-actions"><button class="btn-link" id="btnOutline">生成 / 重新生成</button></span>
       </div>
       <div class="card-b">
-        <div id="outlineBody" class="outline-body"></div>
+        <div id="outlineBody" class="outline-body text-faint">尚未生成，点击右上角按钮整理</div>
       </div>
     </div>
 
@@ -98,7 +98,7 @@
         </span>
       </div>
       <div class="card-b">
-        <div id="quizBody"></div>
+        <div id="quizBody" class="text-faint">尚未生成，点击右上角按钮出题</div>
       </div>
     </div>
 
@@ -420,7 +420,9 @@
     /* ---------- 背诵提纲 ---------- */
     function renderOutline(n) {
       const box = document.getElementById('outlineBody');
-      box.textContent = n.aiOutline && n.aiOutline.trim() ? n.aiOutline : '';
+      const has = n.aiOutline && n.aiOutline.trim();
+      box.textContent = has ? n.aiOutline : '尚未生成，点击右上角按钮整理';
+      box.classList.toggle('text-faint', !has);
       box.classList.add('pre-line');
     }
     document.getElementById('btnOutline').onclick = async () => {
