@@ -89,6 +89,7 @@
           <tbody id="noteBody"></tbody>
         </table>
       </div>
+      <div id="pager" class="pager"></div>
       <div id="emptyBox"></div>
     </div>
   </div>
@@ -178,7 +179,13 @@
       }
     }
 
+    // 分页状态：个人笔记规模前端分页即可，筛选/排序变化后回到第 1 页
+    let curList = [];
+    let pageNum = 1;
+    const PAGE_SIZE = 10;
+
     async function loadNotes() {
+      pageNum = 1;
       UI.loading(true, '加载笔记…');
       try {
         const params = {
@@ -188,25 +195,51 @@
           starred: document.getElementById('fStar').checked ? 1 : ''
         };
         const list = await Api.noteList(params);
-        const kw = document.getElementById('fKeyword').value.trim();
-        sortNotes(list);
-        const body = document.getElementById('noteBody');
-        const empty = document.getElementById('emptyBox');
-        body.innerHTML = '';
-        if (!list || list.length === 0) {
-          empty.innerHTML =
-            '<div class="empty"><div class="icon">≡</div>' +
-            '<p>暂无笔记</p><div class="tip">点击右上角「新增笔记」录入第一条摘抄</div></div>';
-          return;
-        }
-        empty.innerHTML = '';
-        // 小功能：列表统计（总数 + 必背数 + 已掌握数）
-        const mustCnt = list.filter(n => n.aiReviewLevel === '必背').length;
-        const doneCnt = list.filter(n => n.masteryStatus === '已掌握').length;
-        document.getElementById('listStat').textContent = '共 ' + list.length + ' 条 · 必背 ' + mustCnt + ' 条 · 已掌握 ' + doneCnt + ' 条';
-        const tagMap = {};
-        tags.forEach(t => tagMap[t.id] = t);
-        list.forEach(n => {
+        sortNotes(list || []);
+        curList = list || [];
+        renderPage();
+      } catch (e) {
+        UI.toast(e.message, 'error');
+      } finally {
+        UI.loading(false);
+      }
+    }
+
+    function goPage(p) {
+      pageNum = p;
+      renderPage();
+      document.querySelector('.card.table-card, .toolbar-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderPage() {
+      const body = document.getElementById('noteBody');
+      const empty = document.getElementById('emptyBox');
+      const pager = document.getElementById('pager');
+      body.innerHTML = '';
+      const total = curList.length;
+      const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (pageNum > pages) pageNum = pages;
+
+      // 列表统计（总数 + 必背数 + 已掌握数），随筛选联动
+      const mustCnt = curList.filter(n => n.aiReviewLevel === '必背').length;
+      const doneCnt = curList.filter(n => n.masteryStatus === '已掌握').length;
+      document.getElementById('listStat').textContent =
+        '共 ' + total + ' 条 · 必背 ' + mustCnt + ' 条 · 已掌握 ' + doneCnt + ' 条' +
+        (total > PAGE_SIZE ? ' · 第 ' + pageNum + '/' + pages + ' 页' : '');
+
+      if (!total) {
+        pager.innerHTML = '';
+        empty.innerHTML =
+          '<div class="empty"><div class="icon">≡</div>' +
+          '<p>暂无笔记</p><div class="tip">点击右上角「新增笔记」录入第一条摘抄</div></div>';
+        return;
+      }
+      empty.innerHTML = '';
+
+      const kw = document.getElementById('fKeyword').value.trim();
+      const tagMap = {};
+      tags.forEach(t => tagMap[t.id] = t);
+      curList.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE).forEach(n => {
           const tr = document.createElement('tr');
           tr.className = 'row-link';
           const excerpt = n.originalText.replace(/\s+/g, ' ');
@@ -260,11 +293,17 @@
           };
           body.appendChild(tr);
         });
-      } catch (e) {
-        UI.toast(e.message, 'error');
-      } finally {
-        UI.loading(false);
-      }
+
+        // 分页条：上一页 / 页码 / 下一页，仅多于一页时显示
+        if (pages <= 1) { pager.innerHTML = ''; return; }
+        let ph = '';
+        if (pageNum > 1) ph += '<a class="pg-nav" data-pg="' + (pageNum - 1) + '">上一页</a>';
+        for (let i = 1; i <= pages; i++) {
+          ph += '<a class="pg-num' + (i === pageNum ? ' cur' : '') + '" data-pg="' + i + '">' + i + '</a>';
+        }
+        if (pageNum < pages) ph += '<a class="pg-nav" data-pg="' + (pageNum + 1) + '">下一页</a>';
+        pager.innerHTML = ph;
+        pager.querySelectorAll('[data-pg]').forEach(a => a.onclick = () => goPage(parseInt(a.getAttribute('data-pg'), 10)));
     }
 
     // 小功能：全文检索关键词高亮（先转义再匹配，避免破坏页面）

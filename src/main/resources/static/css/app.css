@@ -170,6 +170,12 @@ table.data th {
 table.data tr:last-child td { border-bottom: none; }
 table.data tbody tr:hover { background: #fafbfd; }
 table.data td .title { color: var(--text); font-weight: 500; }
+/* 分页条 */
+.pager { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 14px 0 4px; }
+.pager a { padding: 5px 11px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; color: var(--text-sub); cursor: pointer; user-select: none; }
+.pager a:hover { border-color: var(--primary); color: var(--primary); }
+.pager a.cur { background: var(--primary); border-color: var(--primary); color: #fff; cursor: default; }
+
 table.data td .excerpt {
   color: var(--text-sub); display: block; margin-top: 3px;
   max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
