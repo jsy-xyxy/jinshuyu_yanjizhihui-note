@@ -43,7 +43,7 @@
     <div id="panelTag" class="hidden">
       <div class="card filterbar">
         <div class="field grow"><label>标签名称</label><input id="tName" placeholder="如：高频考点"></div>
-        <div class="field"><label>颜色</label><input id="tColor" type="color" value="#409EFF" style="width:60px;padding:2px;height:36px"></div>
+        <div class="field"><label>颜色</label><input id="tColor" type="color" value="#2C5282" style="width:60px;padding:2px;height:36px"></div>
         <div class="actions"><button class="btn btn-primary" id="tAdd">新增标签</button></div>
       </div>
       <div class="card">
@@ -151,7 +151,7 @@
         document.getElementById('tEmpty').innerHTML = '';
         list.forEach(t => {
           const tr = document.createElement('tr');
-          const color = t.tagColor && /^#[0-9a-fA-F]{6}$/.test(t.tagColor) ? t.tagColor : '#409EFF';
+          const color = t.tagColor && /^#[0-9a-fA-F]{6}$/.test(t.tagColor) ? t.tagColor : '#2C5282';
           tr.innerHTML =
             '<td class="title">' + escapeHtml(t.tagName) + '</td>' +
             '<td><span class="tag-chip"><span class="dot" style="background:' + color + '"></span>' + escapeHtml(t.tagName) + '</span></td>' +
@@ -167,13 +167,13 @@
 
     function clearTagForm() {
       document.getElementById('tName').value = '';
-      document.getElementById('tColor').value = '#409EFF';
+      document.getElementById('tColor').value = '#2C5282';
       document.getElementById('tAdd').textContent = '新增标签';
       document.getElementById('tAdd').dataset.edit = '';
     }
     function editTag(t) {
       document.getElementById('tName').value = t.tagName;
-      const c = t.tagColor && /^#[0-9a-fA-F]{6}$/.test(t.tagColor) ? t.tagColor : '#409EFF';
+      const c = t.tagColor && /^#[0-9a-fA-F]{6}$/.test(t.tagColor) ? t.tagColor : '#2C5282';
       document.getElementById('tColor').value = c;
       document.getElementById('tAdd').textContent = '保存修改';
       document.getElementById('tAdd').dataset.edit = t.id;

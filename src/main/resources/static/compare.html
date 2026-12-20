@@ -61,6 +61,12 @@
         '</tr>';
     }
 
+    /** 侧栏标题：笔记编号 + 核心考点摘要（无考点时退回原文片段），一眼可辨两侧内容 */
+    function sideTitle(n) {
+      const brief = (n.aiCorePoint || (n.originalText || '').replace(/\s+/g, ' ')).slice(0, 18);
+      return '笔记 ' + n.id + (brief ? ' · ' + escapeHtml(brief) + ((n.aiCorePoint || n.originalText || '').length > 18 ? '…' : '') : '');
+    }
+
     function renderCompare(a, b) {
       const tagNames = n => (n.tagIds || '').split(',').filter(Boolean).map(id => tagMap[id]).filter(Boolean).join('、') || '—';
       const rows = [];
@@ -87,12 +93,12 @@
         '<div class="card compare-card">' +
           '<div class="compare-head">' +
             '<div class="cmp-side">' +
-              '<div class="cmp-title">笔记 ' + a.id + '</div>' +
+              '<div class="cmp-title">' + sideTitle(a) + '</div>' +
               '<div class="cmp-sub">' + escapeHtml(subjectMap[a.subjectId] || '') + '</div>' +
             '</div>' +
             '<div class="cmp-vs">对照</div>' +
             '<div class="cmp-side">' +
-              '<div class="cmp-title">笔记 ' + b.id + '</div>' +
+              '<div class="cmp-title">' + sideTitle(b) + '</div>' +
               '<div class="cmp-sub">' + escapeHtml(subjectMap[b.subjectId] || '') + '</div>' +
             '</div>' +
           '</div>' +
