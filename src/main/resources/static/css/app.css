@@ -510,15 +510,22 @@ body.immersive .recite-actions-tip { font-size: 13px; }
 .star-btn:hover { transform: scale(1.25); color: #f5b942; }
 .star-btn.on { color: #f5b942; }
 
-/* ---------- 学习统计看板 ---------- */
-.stats-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
-.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); }
-.stat-card .v { font-size: 26px; font-weight: 600; color: var(--primary); line-height: 1.2; }
-.stat-card .l { font-size: 14px; font-weight: 500; margin-top: 6px; }
-.stat-card .s { font-size: 12px; color: var(--text-faint); margin-top: 3px; }
+/* ---------- 学习统计：单卡分栏统计条 ---------- */
+.stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 18px; }
+.stat-strip .cell { padding: 16px 22px; }
+.stat-strip .cell + .cell { border-left: 1px solid var(--border); }
+.stat-strip .l { font-size: 13px; color: var(--text-sub); }
+.stat-strip .v { font-size: 24px; font-weight: 600; color: var(--text); margin-top: 2px; }
+.stat-strip .v .unit { font-size: 13px; font-weight: 400; color: var(--text-sub); margin-left: 4px; }
+.stat-strip .s { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
+@media (max-width: 1000px) {
+  .stat-strip { grid-template-columns: repeat(2, 1fr); }
+  .stat-strip .cell:nth-child(3) { border-left: none; }
+  .stat-strip .cell:nth-child(n+3) { border-top: 1px solid var(--border); }
+}
 .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .stats-grid .card { min-height: 200px; }
-@media (max-width: 1000px) { .stats-cards { grid-template-columns: repeat(2, 1fr); } .stats-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .stats-grid { grid-template-columns: 1fr; } }
 
 /* ---------- 卡片统一头（标题 + 说明/操作，全站一致） ---------- */
 .card-h {

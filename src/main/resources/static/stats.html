@@ -17,18 +17,18 @@
       </div>
     </div>
 
-    <!-- 总览卡片 -->
-    <div class="stats-cards" id="ovCards"></div>
+    <!-- 总览统计条 -->
+    <div class="card stat-strip" id="ovCards"></div>
 
     <div class="stats-grid">
       <!-- 科目笔记数 -->
       <div class="card">
-        <div class="card-h"><span class="t">科目笔记分布</span></div>
+        <div class="card-h"><span class="t">科目笔记分布</span><span class="s" id="subSubject"></span></div>
         <div class="card-b"><div id="chartSubject"></div></div>
       </div>
       <!-- 掌握度 + 优先级 -->
       <div class="card">
-        <div class="card-h"><span class="t">掌握度与优先级</span></div>
+        <div class="card-h"><span class="t">掌握度与优先级</span><span class="s" id="subMastery"></span></div>
         <div class="card-b">
           <div class="chart-mini">掌握度</div>
           <div id="chartMastery"></div>
@@ -38,12 +38,12 @@
       </div>
       <!-- 近14天录入 -->
       <div class="card">
-        <div class="card-h"><span class="t">近 14 天录入趋势</span></div>
+        <div class="card-h"><span class="t">近 14 天录入</span><span class="s" id="subCreated"></span></div>
         <div class="card-b"><div id="chartCreated"></div></div>
       </div>
       <!-- 未来14天复习压力 -->
       <div class="card">
-        <div class="card-h"><span class="t">未来 14 天复习到期</span></div>
+        <div class="card-h"><span class="t">未来 14 天复习到期</span><span class="s" id="subDue"></span></div>
         <div class="card-b"><div id="chartDue"></div></div>
       </div>
     </div>
@@ -54,43 +54,44 @@
     const C = { main: '#2C5282', bar: '#dbe7f5', must: '#C0392B', fam: '#e6a23c', know: '#6b9ac4',
                 red: '#e46a6a', orange: '#f0a24f', green: '#57a773', axis: '#eef1f5', text: '#6b7785', faint: '#9aa5b1' };
 
-    /* ---------- 总览卡片 ---------- */
+    /* ---------- 总览统计条（单卡分栏，数字 + 单位 + 说明） ---------- */
     function renderCards(d) {
-      const cards = [
-        { v: d.total, sub: '已解析 ' + d.parsed + ' 条', label: '累计笔记' },
-        { v: d.starred, sub: '可在工作台只看星标', label: '星标重点题' },
-        { v: d.totalReviews, sub: '间隔重复算法累计排期', label: '复习次数' },
-        { v: d.streakDays + ' 天', sub: '连续有新笔记录入', label: '连续学习' }
+      const cells = [
+        { v: d.total, unit: '条', label: '累计笔记', sub: '其中已解析 ' + d.parsed + ' 条' },
+        { v: d.starred, unit: '条', label: '星标重点', sub: '可在工作台只看星标' },
+        { v: d.totalReviews, unit: '次', label: '累计复习', sub: '全部笔记合计' },
+        { v: d.streakDays, unit: '天', label: '连续学习', sub: '连续有笔记录入' }
       ];
-      document.getElementById('ovCards').innerHTML = cards.map(c =>
-        '<div class="stat-card"><div class="v">' + c.v + '</div><div class="l">' + c.label + '</div><div class="s">' + c.sub + '</div></div>'
+      document.getElementById('ovCards').innerHTML = cells.map(c =>
+        '<div class="cell"><div class="l">' + c.label + '</div>' +
+        '<div class="v">' + c.v + '<span class="unit">' + c.unit + '</span></div>' +
+        '<div class="s">' + c.sub + '</div></div>'
       ).join('');
     }
 
     /* ---------- 横向条形图（科目 / 掌握度 / 优先级共用） ---------- */
     function barChart(el, items, colors) {
       if (!items.length) { el.innerHTML = '<div class="text-faint" style="font-size:13px;padding:12px 0">暂无数据</div>'; return; }
-      const labelW = 110, valW = 34, chartW = 520, rowH = 30, H = items.length * rowH + 8;
+      const labelW = 110, valW = 36, chartW = 520, rowH = 28, H = items.length * rowH + 6;
       const max = Math.max(1, ...items.map(i => i.value));
       let svg = '<svg viewBox="0 0 ' + (labelW + chartW + valW) + ' ' + H + '" role="img">';
       items.forEach((it, i) => {
         const y = i * rowH + 6, w = Math.round((chartW - 10) * it.value / max);
         const color = (colors && colors[i]) || C.main;
-        svg += '<text x="' + (labelW - 8) + '" y="' + (y + 14) + '" text-anchor="end" font-size="12" fill="' + C.text + '">' + escapeHtml(it.label) + '</text>';
-        svg += '<rect x="' + labelW + '" y="' + y + '" width="' + Math.max(w, 2) + '" height="16" rx="3" fill="' + color + '"/>';
-        svg += '<text x="' + (labelW + chartW) + '" y="' + (y + 14) + '" font-size="12" fill="' + C.text + '">' + it.value + '</text>';
+        svg += '<text x="' + (labelW - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="12" fill="' + C.text + '">' + escapeHtml(it.label) + '</text>';
+        svg += '<rect x="' + labelW + '" y="' + y + '" width="' + Math.max(w, 2) + '" height="14" rx="2" fill="' + color + '"/>';
+        svg += '<text x="' + (labelW + chartW) + '" y="' + (y + 13) + '" font-size="12" fill="' + C.text + '">' + it.value + '</text>';
       });
       svg += '</svg>';
       el.innerHTML = svg;
     }
 
-    /* ---------- 柱状图（14 天趋势共用） ---------- */
+    /* ---------- 柱状图（14 天共用） ---------- */
     function dayChart(el, list, color, unit) {
       const W = 560, H = 190, padL = 26, padB = 34, chartH = H - padB - 16, chartW = W - padL - 8;
       const max = Math.max(1, ...list.map(x => x.count));
       const bw = chartW / list.length;
       let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">';
-      // 纵轴刻度
       [0, Math.round(max / 2), max].forEach(v => {
         const y = 16 + chartH - chartH * v / max;
         svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - 8) + '" y2="' + y.toFixed(1) + '" stroke="' + C.axis + '" stroke-width="1"/>';
@@ -106,7 +107,6 @@
         if (x.count > 0) {
           svg += '<text x="' + (bx + bw2 / 2).toFixed(1) + '" y="' + (by - 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="' + color + '">' + x.count + '</text>';
         }
-        // 隔一个标日期，防拥挤
         if (i % 2 === 0 || i === list.length - 1) {
           svg += '<text x="' + (bx + bw2 / 2).toFixed(1) + '" y="' + (H - 18) + '" text-anchor="middle" font-size="9" fill="' + C.faint + '">' + x.date.slice(5) + '</text>';
         }
@@ -124,6 +124,8 @@
         renderCards(d);
         // 科目分布：按笔记数降序
         const subj = Object.entries(d.bySubject || {}).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+        const subjTotal = subj.reduce((s, x) => s + x.value, 0);
+        document.getElementById('subSubject').textContent = '共 ' + subj.length + ' 个科目 · ' + subjTotal + ' 条';
         barChart(document.getElementById('chartSubject'), subj);
         // 掌握度：固定顺序与颜色（红=未掌握 橙=巩固中 绿=已掌握）
         const m = d.mastery || {};
@@ -135,7 +137,12 @@
         barChart(document.getElementById('chartLevel'),
           [{ label: '必背', value: lv['必背'] || 0 }, { label: '熟悉', value: lv['熟悉'] || 0 }, { label: '了解', value: lv['了解'] || 0 }],
           [C.must, C.fam, C.know]);
+        document.getElementById('subMastery').textContent = '必背 ' + (lv['必背'] || 0) + ' 条 · 未掌握 ' + (m['未掌握'] || 0) + ' 条';
+        const createdSum = (d.createdTrend || []).reduce((s, x) => s + x.count, 0);
+        document.getElementById('subCreated').textContent = '14 天共录入 ' + createdSum + ' 条';
         dayChart(document.getElementById('chartCreated'), d.createdTrend || [], C.main, '录入 ');
+        const dueSum = (d.dueTrend || []).reduce((s, x) => s + x.count, 0);
+        document.getElementById('subDue').textContent = '到期合计 ' + dueSum + ' 条';
         dayChart(document.getElementById('chartDue'), d.dueTrend || [], '#e46a6a', '到期 ');
       } catch (e) {
         UI.toast(e.message, 'error');
