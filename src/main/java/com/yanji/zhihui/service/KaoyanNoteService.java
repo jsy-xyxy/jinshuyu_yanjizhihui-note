@@ -41,6 +41,9 @@ public interface KaoyanNoteService {
     /** 复习反馈：记录掌握度并推算下次复习时间 */
     void markReviewed(Long noteId, String masteryStatus);
 
+    /** 预测未来若干次复习的日期与间隔（排期可视化，本地计算不写库） */
+    List<Map<String, Object>> previewReviewPlan(Long noteId, int steps);
+
     /** 计算校正标记：current 与 orig 不一致则视为人工改过，供详情页展示对照 */
     void fillCorrectionFlags(KaoyanNote note);
 }

@@ -103,4 +103,11 @@ public class KaoyanNoteController {
         service.markReviewed(id, mastery);
         return Result.ok("复习记录已保存，下次复习时间已更新", null);
     }
+
+    /** 排期可视化：预测未来几次复习的日期与间隔（本地计算，不写库、不调 AI） */
+    @GetMapping("/review/plan")
+    public Result<?> reviewPlan(@RequestParam Long id,
+                                @RequestParam(required = false, defaultValue = "5") int steps) {
+        return Result.ok(service.previewReviewPlan(id, steps));
+    }
 }

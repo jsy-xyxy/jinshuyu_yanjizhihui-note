@@ -6,6 +6,7 @@ import com.yanji.zhihui.service.AiClient;
 import com.yanji.zhihui.service.KaoyanNoteService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -269,6 +270,48 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         mapper.updateReview(note);
     }
 
+    /**
+     * 创新点：复习排期可视化 —— 预测未来若干次复习的日期与间隔。
+     * 用同一套间隔重复算法正向推演，让用户直观看到「记得越牢、间隔越长」的曲线。
+     * 只做本地确定性计算，不调用 AI、不写库、不新增表。
+     *
+     * @param noteId 笔记ID
+     * @param steps  预测次数（1-8）
+     * @return 每次复习的序号、间隔天数、预计日期，以及假设的掌握度
+     */
+    @Override
+    public List<Map<String, Object>> previewReviewPlan(Long noteId, int steps) {
+        KaoyanNote note = mapper.findById(noteId);
+        if (note == null) {
+            throw new IllegalArgumentException("笔记不存在");
+        }
+        if (steps < 1) steps = 5;
+        if (steps > 8) steps = 8;
+        String level = note.getAiReviewLevel() == null ? "" : note.getAiReviewLevel();
+        int baseDays = baseInterval(level);
+        int done = note.getReviewCount() == null ? 0 : note.getReviewCount();
+
+        List<Map<String, Object>> plan = new ArrayList<>();
+        long cursor = System.currentTimeMillis();
+        // 若已排期且尚未到期，从排期日作为起点向后推演，保持与首页「今日待复习」一致
+        if (note.getNextReviewTime() != null && note.getNextReviewTime().getTime() > cursor) {
+            cursor = note.getNextReviewTime().getTime();
+        }
+        // 推演时假设每次都评为「巩固中」（growth=1.6），呈现典型复习曲线
+        for (int i = 1; i <= steps; i++) {
+            double rawDays = intervalDays(baseDays, "巩固中", done + i);
+            double days = Math.round(rawDays * 10) / 10.0; // 保留一位小数，避免浮点尾数影响展示
+            cursor += Math.round(days * 24 * 60 * 60 * 1000);
+            Map<String, Object> item = new HashMap<>();
+            item.put("step", i);
+            item.put("intervalDays", days);
+            item.put("date", new Date(cursor));
+            item.put("mastery", "巩固中");
+            plan.add(item);
+        }
+        return plan;
+    }
+
     /** 掌握度归一化 */
     private static String normalizeMastery(String value) {
         if (value == null) return "巩固中";
@@ -290,25 +333,36 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
      */
     private static Date calcNextReview(KaoyanNote note) {
         String level = note.getAiReviewLevel() == null ? "" : note.getAiReviewLevel();
-        int baseDays;
-        if (level.contains("必背")) baseDays = 1;
-        else if (level.contains("熟悉")) baseDays = 3;
-        else baseDays = 7; // 了解 或未解析，给最长基础间隔
-
         String mastery = note.getMasteryStatus() == null ? "" : note.getMasteryStatus();
         int repetitions = note.getReviewCount() == null ? 0 : note.getReviewCount();
+        double days = intervalDays(baseInterval(level), mastery, repetitions);
+        return new Date(System.currentTimeMillis() + Math.round(days * 24 * 60 * 60 * 1000));
+    }
+
+    /** 基础间隔：AI 优先级决定（必背1天 / 熟悉3天 / 了解或未解析7天） */
+    private static int baseInterval(String level) {
+        if (level.contains("必背")) return 1;
+        if (level.contains("熟悉")) return 3;
+        return 7;
+    }
+
+    /**
+     * 间隔核心公式：interval = base × growth^repetitions，封顶 60 天、最短半天。
+     * 掌握度决定增长因子：未掌握 0.6 且清零累积、已掌握 2.2、其余 1.6。
+     * 抽成独立方法供 calcNextReview 与 previewReviewPlan 共用，保证「实际排期」与「预测曲线」算法一致。
+     */
+    private static double intervalDays(int baseDays, String mastery, int repetitions) {
         double growth;
-        if (mastery.contains("未")) {
+        int reps = repetitions;
+        if (mastery != null && mastery.contains("未")) {
             growth = 0.6;
-            repetitions = 0;      // 没记住：清零累积，回到短间隔重新加密
-        } else if (mastery.contains("已掌握")) {
+            reps = 0;             // 没记住：清零累积，回到短间隔重新加密
+        } else if (mastery != null && mastery.contains("已掌握")) {
             growth = 2.2;         // 记得牢：间隔快速拉长
         } else {
             growth = 1.6;         // 巩固中或未设置：温和增长
         }
-
-        double days = baseDays * Math.pow(growth, repetitions);
-        days = Math.max(0.5, Math.min(60, days)); // 最短半天、最长 60 天
-        return new Date(System.currentTimeMillis() + Math.round(days * 24 * 60 * 60 * 1000));
+        double days = baseDays * Math.pow(growth, reps);
+        return Math.max(0.5, Math.min(60, days)); // 最短半天、最长 60 天
     }
 }

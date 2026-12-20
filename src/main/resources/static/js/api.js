@@ -87,6 +87,12 @@ const Api = {
     if (mastery) q.set('mastery', mastery);
     return this.post('/api/business/note/review/mark?' + q.toString());
   },
+  noteReviewPlan(id, steps) {
+    const q = new URLSearchParams();
+    q.set('id', id);
+    if (steps) q.set('steps', steps);
+    return this.get('/api/business/note/review/plan?' + q.toString());
+  },
 
   relationList(noteId) { return this.get('/api/business/relation/list?noteId=' + noteId); },
   relationBind(a, b)   { return this.post('/api/business/relation/bind?noteIdA=' + a + '&noteIdB=' + b); },

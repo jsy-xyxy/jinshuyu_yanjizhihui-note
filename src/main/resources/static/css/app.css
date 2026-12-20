@@ -376,6 +376,40 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 .graph-wrap svg { width: 100%; height: auto; display: block; }
 .graph-empty { padding: 20px; text-align: center; color: var(--text-faint); font-size: 13px; }
 
+/* ---------- 创新点：复习排期可视化 ---------- */
+.review-plan-box { border: 1px solid var(--border); border-radius: var(--radius); background: #fafbfc; padding: 10px 12px 4px; }
+.review-plan-box svg { width: 100%; height: auto; display: block; }
+
+/* ---------- 创新点：混淆对比阅读 ---------- */
+.compare-card { padding: 0; overflow: hidden; }
+.compare-head {
+  display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center;
+  padding: 18px 20px; border-bottom: 1px solid var(--border); background: #fafbfc;
+}
+.cmp-side { text-align: center; }
+.cmp-title { font-size: 16px; font-weight: 600; color: var(--text); }
+.cmp-sub { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+.cmp-vs { text-align: center; font-size: 12px; color: var(--text-faint); letter-spacing: 1px; }
+.compare-summary { padding: 12px 20px; font-size: 13px; color: var(--text-sub); border-bottom: 1px solid var(--border); }
+.compare-summary strong { color: var(--warn); }
+.compare-table { margin: 0; }
+.compare-table td { vertical-align: top; line-height: 1.6; }
+.cmp-label { font-weight: 500; color: var(--text-sub); background: #fafbfc; white-space: nowrap; }
+.compare-table tr.diff-row { background: #fffdf5; }
+.compare-table tr.diff-row .cmp-label { background: #fdf8ec; box-shadow: inset 3px 0 0 var(--warn); }
+.cmp-original { max-height: 120px; overflow: auto; font-size: 13px; color: var(--text-sub); }
+.verified-badge {
+  display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px;
+  color: var(--success); border: 1px solid #b7d9c4; background: #f0faf3; font-weight: 400;
+}
+.ai-badge {
+  display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px;
+  color: var(--text-faint); border: 1px solid var(--border-strong); font-weight: 400;
+}
+.legend { display: flex; gap: 20px; flex-wrap: wrap; font-size: 12px; color: var(--text-sub); padding: 4px 0; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-diff { display: inline-block; width: 14px; height: 14px; background: #fdf8ec; border-left: 3px solid var(--warn); }
+
 /* ---------- 通用 ---------- */
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mt-0 { margin-top: 0; } .mt-16 { margin-top: 16px; } .mb-0 { margin-bottom: 0; }

@@ -69,6 +69,15 @@
       </div>
     </div>
 
+    <!-- 复习排期可视化：间隔重复算法 -->
+    <div class="card detail-section">
+      <div class="row-between" style="margin-bottom:10px">
+        <h2 class="mt-0 mb-0" style="border:none;padding:0">复习排期预测</h2>
+        <span class="text-faint" style="font-size:12px">按间隔重复算法推演，假设每次都评为「巩固中」</span>
+      </div>
+      <div id="reviewPlanBox" class="review-plan-box"></div>
+    </div>
+
     <!-- AI 操作按钮 -->
     <div class="card detail-section">
       <h2>智能分析</h2>
@@ -176,6 +185,58 @@
       }
     }
 
+    /** 复习排期可视化：把间隔重复算法推演成折线 + 柱状，直观呈现「越记越牢、间隔越长」 */
+    async function loadReviewPlan() {
+      const box = document.getElementById('reviewPlanBox');
+      try {
+        const plan = await Api.noteReviewPlan(noteId, 5);
+        if (!plan || plan.length === 0) {
+          box.innerHTML = '<div class="text-faint" style="font-size:13px;padding:12px 0">暂无排期数据</div>';
+          return;
+        }
+        const W = 680, H = 190, padL = 36, padR = 16, padT = 20, padB = 42;
+        const chartW = W - padL - padR, chartH = H - padT - padB;
+        const maxDays = Math.max.apply(null, plan.map(p => p.intervalDays)) * 1.15;
+        const n = plan.length;
+        const xAt = i => padL + (i + 0.5) * (chartW / n);
+        const yAt = d => padT + chartH - (d / maxDays) * chartH;
+
+        let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="复习排期预测曲线">';
+        svg += '<title>复习排期预测曲线</title>';
+        // 横向刻度线（天数）
+        [0, Math.round(maxDays / 2), Math.round(maxDays)].forEach(d => {
+          const y = yAt(d);
+          svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) +
+            '" stroke="#eef1f5" stroke-width="1"/>';
+          svg += '<text x="' + (padL - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#9aa5b1">' + d + '天</text>';
+        });
+        // 柱状 + 折线
+        const pts = plan.map((p, i) => ({ x: xAt(i), y: yAt(p.intervalDays), p: p }));
+        const barW = Math.min(36, chartW / n * 0.5);
+        pts.forEach(pt => {
+          svg += '<rect x="' + (pt.x - barW / 2).toFixed(1) + '" y="' + pt.y.toFixed(1) +
+            '" width="' + barW + '" height="' + (padT + chartH - pt.y).toFixed(1) +
+            '" rx="3" fill="#dbe7f5"/>';
+        });
+        svg += '<polyline points="' + pts.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ') +
+          '" fill="none" stroke="#2c5282" stroke-width="2"/>';
+        pts.forEach(pt => {
+          svg += '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="3.5" fill="#2c5282"/>';
+          svg += '<text x="' + pt.x.toFixed(1) + '" y="' + (pt.y - 10).toFixed(1) +
+            '" text-anchor="middle" font-size="11" fill="#2c5282">' + pt.p.intervalDays.toFixed(1) + '天</text>';
+          const date = String(pt.p.date || '').replace('T', ' ').slice(5, 16);
+          svg += '<text x="' + pt.x.toFixed(1) + '" y="' + (H - 22) +
+            '" text-anchor="middle" font-size="10" fill="#6b7785">第' + pt.p.step + '次</text>';
+          svg += '<text x="' + pt.x.toFixed(1) + '" y="' + (H - 9) +
+            '" text-anchor="middle" font-size="9" fill="#9aa5b1">' + escapeHtml(date) + '</text>';
+        });
+        svg += '</svg>';
+        box.innerHTML = svg;
+      } catch (e) {
+        box.innerHTML = '<div class="text-faint" style="font-size:13px;padding:12px 0">排期预测加载失败：' + escapeHtml(e.message) + '</div>';
+      }
+    }
+
     async function loadRelations() {
       try {
         const list = await Api.relationList(noteId);
@@ -193,7 +254,9 @@
           return '<div class="confuse-item"><div class="ct">' +
             '<a class="t" href="/note-detail.html?id=' + other + '">' + escapeHtml(text) + (r.confusedNoteText && r.confusedNoteText.length > 60 ? '…' : '') + '</a>' +
             '<div class="s">' + escapeHtml((r.confusedCorePoint || '暂无核心考点').slice(0, 50)) + '</div></div>' +
-            '<button class="btn-link danger" data-unbind="' + other + '">解除</button></div>';
+            '<div style="display:flex;gap:12px;align-items:center">' +
+            '<a class="btn-link" href="/compare.html?a=' + noteId + '&b=' + other + '">对比阅读</a>' +
+            '<button class="btn-link danger" data-unbind="' + other + '">解除</button></div></div>';
         }).join('');
         box.querySelectorAll('[data-unbind]').forEach(btn => {
           btn.onclick = async () => {
@@ -232,7 +295,8 @@
       // 卫星节点
       pts.forEach((p, i) => {
         const label = (p.r.confusedCorePoint || p.r.confusedNoteText || '笔记').replace(/\s+/g, ' ').slice(0, 10);
-        svg += '<g style="cursor:pointer" onclick="location.href=\'/note-detail.html?id=' + p.r.confusedNoteId + '\'">' +
+        svg += '<g style="cursor:pointer" onclick="location.href=\'/compare.html?a=' + noteId + '&b=' + p.r.confusedNoteId + '\'">' +
+          '<title>点击对比阅读这两条笔记</title>' +
           '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="22" fill="#edf2f8" stroke="#2c5282" stroke-width="1"/>' +
           '<text x="' + p.x.toFixed(1) + '" y="' + (p.y.toFixed(1) + 4) + '" text-anchor="middle" font-size="11" fill="#2c5282">' + escapeHtml(label) + '</text>' +
           '<text x="' + p.x.toFixed(1) + '" y="' + (p.y.toFixed(1) + 36) + '" text-anchor="middle" font-size="11" fill="#6b7785">笔记 ' + p.r.confusedNoteId + '</text>' +
@@ -334,7 +398,7 @@
       } catch (e) { UI.toast(e.message, 'error'); UI.loading(false); }
     };
 
-    (async () => { await loadMeta(); await loadNote(); await loadRelations(); })();
+    (async () => { await loadMeta(); await loadNote(); await loadReviewPlan(); await loadRelations(); })();
   </script>
 </body>
 </html>

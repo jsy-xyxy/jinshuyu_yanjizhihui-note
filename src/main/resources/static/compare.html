@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>混淆对比阅读 —— 研记智汇</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <script>document.addEventListener('DOMContentLoaded', function () { UI.renderTopbar('note'); });</script>
+
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>混淆概念对比阅读</h1>
+        <div class="sub">两条易混淆笔记并排对照，快速辨清考点差异；标记「已人工校正」的字段经过人工核验，可信度更高</div>
+      </div>
+      <button class="btn btn-secondary" id="backBtn">返回详情</button>
+    </div>
+
+    <div id="compareBody">
+      <div class="card"><div class="empty"><div class="icon">∥</div><p>加载中…</p></div></div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const idA = params.get('a');
+    const idB = params.get('b');
+    let subjectMap = {}, tagMap = {};
+
+    document.getElementById('backBtn').onclick = () => {
+      location.href = idA ? '/note-detail.html?id=' + idA : '/index.html';
+    };
+
+    async function loadMeta() {
+      try {
+        const [subjects, tags] = await Promise.all([Api.subjectList(), Api.tagList()]);
+        subjects.forEach(s => subjectMap[s.id] = s.subjectName);
+        tags.forEach(t => tagMap[t.id] = t.tagName);
+      } catch (e) { UI.toast(e.message, 'error'); }
+    }
+
+    /** 字段单元格：值 + 可信度标记（人工校正过的显示绿色勾，AI 原判显示灰色） */
+    function cell(note, value, correctedFlag) {
+      if (!value) return '<span class="text-faint">未解析</span>';
+      const badge = correctedFlag
+        ? ' <span class="verified-badge" title="该字段经过人工校正核验">已核验</span>'
+        : ' <span class="ai-badge" title="AI 生成，未经人工校正">AI</span>';
+      return '<span>' + escapeHtml(value) + '</span>' + badge;
+    }
+
+    /** 一行对比：label 相同，两侧值不同则整行高亮为「差异」 */
+    function row(label, a, b, aRaw, bRaw) {
+      const diff = (aRaw || '') !== (bRaw || '');
+      return '<tr' + (diff ? ' class="diff-row"' : '') + '>' +
+        '<td class="cmp-label">' + escapeHtml(label) + '</td>' +
+        '<td>' + a + '</td>' +
+        '<td>' + b + '</td>' +
+        '</tr>';
+    }
+
+    function renderCompare(a, b) {
+      const tagNames = n => (n.tagIds || '').split(',').filter(Boolean).map(id => tagMap[id]).filter(Boolean).join('、') || '—';
+      const rows = [];
+      rows.push(row('所属科目', escapeHtml(subjectMap[a.subjectId] || '—'), escapeHtml(subjectMap[b.subjectId] || '—'),
+        a.subjectId, b.subjectId));
+      rows.push(row('复习标签', escapeHtml(tagNames(a)), escapeHtml(tagNames(b)), tagNames(a), tagNames(b)));
+      rows.push(row('核心考点', cell(a, a.aiCorePoint, a.coreCorrected), cell(b, b.aiCorePoint, b.coreCorrected),
+        a.aiCorePoint, b.aiCorePoint));
+      rows.push(row('预判题型', cell(a, a.aiExamType, a.typeCorrected), cell(b, b.aiExamType, b.typeCorrected),
+        a.aiExamType, b.aiExamType));
+      rows.push(row('复习优先级', cell(a, a.aiReviewLevel, a.levelCorrected), cell(b, b.aiReviewLevel, b.levelCorrected),
+        a.aiReviewLevel, b.aiReviewLevel));
+      rows.push(row('易错 & 陷阱', cell(a, a.aiMistakeTip, a.mistakeCorrected), cell(b, b.aiMistakeTip, b.mistakeCorrected),
+        a.aiMistakeTip, b.aiMistakeTip));
+      rows.push(row('混淆方向提示', cell(a, a.aiConfuseHint, false), cell(b, b.aiConfuseHint, false),
+        a.aiConfuseHint, b.aiConfuseHint));
+      rows.push(row('摘抄原文',
+        '<div class="cmp-original">' + escapeHtml(a.originalText || '') + '</div>',
+        '<div class="cmp-original">' + escapeHtml(b.originalText || '') + '</div>',
+        a.originalText, b.originalText));
+
+      const diffCount = rows.filter(r => r.indexOf('diff-row') >= 0).length;
+      const html =
+        '<div class="card compare-card">' +
+          '<div class="compare-head">' +
+            '<div class="cmp-side">' +
+              '<div class="cmp-title">笔记 ' + a.id + '</div>' +
+              '<div class="cmp-sub">' + escapeHtml(subjectMap[a.subjectId] || '') + '</div>' +
+            '</div>' +
+            '<div class="cmp-vs">对照</div>' +
+            '<div class="cmp-side">' +
+              '<div class="cmp-title">笔记 ' + b.id + '</div>' +
+              '<div class="cmp-sub">' + escapeHtml(subjectMap[b.subjectId] || '') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="compare-summary">共 ' + rows.length + ' 个对比维度，其中 <strong>' + diffCount + '</strong> 项存在差异' +
+            '（黄色高亮）。点击标题可进入对应笔记详情。</div>' +
+          '<div class="table-wrap"><table class="data compare-table">' +
+            '<thead><tr><th style="width:16%">对比维度</th><th style="width:42%">笔记 ' + a.id + '</th><th style="width:42%">笔记 ' + b.id + '</th></tr></thead>' +
+            '<tbody>' + rows.join('') + '</tbody>' +
+          '</table></div>' +
+        '</div>' +
+        '<div class="card" style="margin-top:16px">' +
+          '<div class="legend">' +
+            '<span><span class="verified-badge">已核验</span> 人工校正过的字段，可信度更高</span>' +
+            '<span><span class="ai-badge">AI</span> AI 生成、未经人工校正</span>' +
+            '<span><span class="legend-diff"></span> 两侧取值存在差异</span>' +
+          '</div>' +
+        '</div>';
+      document.getElementById('compareBody').innerHTML = html;
+    }
+
+    (async () => {
+      if (!idA || !idB) {
+        document.getElementById('compareBody').innerHTML =
+          '<div class="card"><div class="empty"><div class="icon">!</div><p>缺少对比参数</p>' +
+          '<div class="tip">请从笔记详情页的混淆关系列表点击「对比」进入</div></div></div>';
+        return;
+      }
+      await loadMeta();
+      UI.loading(true, '加载对比…');
+      try {
+        const [a, b] = await Promise.all([Api.noteDetail(idA), Api.noteDetail(idB)]);
+        renderCompare(a, b);
+      } catch (e) {
+        document.getElementById('compareBody').innerHTML =
+          '<div class="card"><div class="empty"><div class="icon">!</div><p>加载失败</p><div class="tip">' + escapeHtml(e.message) + '</div></div></div>';
+      } finally { UI.loading(false); }
+    })();
+  </script>
+</body>
+</html>
