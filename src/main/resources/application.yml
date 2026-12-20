@@ -31,13 +31,13 @@ mybatis:
 #     api-key: 你的真实密钥
 #     base-url: https://api.deepseek.com
 #     model: deepseek-chat
-# AI 配置：默认智谱 BigModel 免费档（glm-4.7-flash 文本免费 / glm-4.6v-flash 视觉免费）
-# 只需在启动脚本把 AI_API_KEY 填成智谱平台的 API Key 即可，注册地址 https://bigmodel.cn
+# AI 配置：默认智谱 BigModel 免费档，填一次 Key 全部免费，注册地址 https://bigmodel.cn
+# 说明：glm-4.7-flash 免费但高峰期限流，故默认用同样免费且稳定的 glm-4-flash-250414
 # 想换 DeepSeek（按量付费）：AI_BASE_URL=https://api.deepseek.com，AI_MODEL=deepseek-chat
 ai:
   api-key: ${AI_API_KEY:}
   base-url: ${AI_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
-  model: ${AI_MODEL:glm-4.7-flash}
+  model: ${AI_MODEL:glm-4-flash-250414}
   # 拍照 OCR 用视觉模型，智谱 glm-4.6v-flash 免费
   vision-model: ${AI_VISION_MODEL:glm-4.6v-flash}
 
