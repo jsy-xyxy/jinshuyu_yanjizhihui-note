@@ -45,7 +45,7 @@
     </div>
 
     <!-- AI 生成内容 -->
-    <div class="card detail-block">
+    <div class="card detail-block" id="aiPanel">
       <div class="card-h"><span class="t">智能解析结果</span><span class="s">结果已保存，可手动修改</span></div>
       <div class="card-b">
         <div class="ai-grid">
@@ -78,7 +78,7 @@
     </div>
 
     <!-- AI 背诵提纲：零散摘抄一键重排成分点提纲 -->
-    <div class="card detail-block">
+    <div class="card detail-block" id="outlineCard">
       <div class="card-h">
         <span class="t">背诵提纲</span>
         <span class="card-h-actions"><button class="btn-link" id="btnOutline">生成 / 重新生成</button></span>
@@ -89,7 +89,7 @@
     </div>
 
     <!-- AI 自测题：出题 + 遮挡核对 -->
-    <div class="card detail-block">
+    <div class="card detail-block" id="quizCard">
       <div class="card-h">
         <span class="t">AI 自测题</span>
         <span class="card-h-actions">
@@ -134,7 +134,7 @@
     </div>
 
     <!-- 混淆关联 -->
-    <div class="card detail-block">
+    <div class="card detail-block" id="confuseCard">
       <div class="card-h"><span class="t">易混淆笔记关联</span><span class="s">将容易混淆的笔记互相绑定，方便对照记忆</span></div>
       <div class="card-b">
         <div id="relationGraph" class="graph-wrap" style="margin-bottom:14px"></div>
@@ -431,6 +431,7 @@
         await Api.aiOutline(noteId);
         UI.toast('提纲已生成');
         await loadNote();
+        flashSection('outlineCard');
       } catch (e) { UI.toast(e.message, 'error'); }
       finally { UI.loading(false); }
     };
@@ -468,6 +469,7 @@
         await Api.aiQuiz(noteId);
         UI.toast('自测题已生成，先自己作答再看答案');
         await loadNote();
+        flashSection('quizCard');
       } catch (e) { UI.toast(e.message, 'error'); }
       finally { UI.loading(false); }
     };
@@ -484,13 +486,25 @@
       finally { UI.loading(false); }
     };
 
-    async function runAi(fn, label, reload) {
-      UI.loading(true, label);
+    /** 生成完成后：自动滚到结果区块并高亮闪烁，让用户直观看到结果在哪 */
+    function flashSection(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('flash-hint');
+      void el.offsetWidth; // 强制重排以重启动画
+      el.classList.add('flash-hint');
+      setTimeout(() => el.classList.remove('flash-hint'), 2200);
+    }
+
+    async function runAi(fn, label, reload, targetId) {
+      UI.loading(true, label + '生成中…');
       try {
         await fn(noteId);
         UI.toast(label + '完成，结果已保存');
         await loadNote();
         if (reload) await loadRelations();
+        if (targetId) flashSection(targetId);
       } catch (e) {
         UI.toast(e.message, 'error');
       } finally {
@@ -498,9 +512,9 @@
       }
     }
 
-    document.getElementById('btnAnalyze').onclick  = () => runAi(Api.aiAnalyze.bind(Api), '考点解析', false);
-    document.getElementById('btnMistake').onclick  = () => runAi(Api.aiMistakeTip.bind(Api), '易错提醒', false);
-    document.getElementById('btnConfuse').onclick  = () => runAi(Api.aiConfuseHint.bind(Api), '混淆提示', false);
+    document.getElementById('btnAnalyze').onclick  = () => runAi(Api.aiAnalyze.bind(Api), '考点解析', false, 'aiPanel');
+    document.getElementById('btnMistake').onclick  = () => runAi(Api.aiMistakeTip.bind(Api), '易错提醒', false, 'aiPanel');
+    document.getElementById('btnConfuse').onclick  = () => runAi(Api.aiConfuseHint.bind(Api), '混淆提示', true, 'confuseCard');
 
     async function relSearch() {
       const kw = document.getElementById('relKeyword').value.trim();

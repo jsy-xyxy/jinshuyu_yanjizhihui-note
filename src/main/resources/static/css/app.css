@@ -188,6 +188,13 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 
 /* ---------- 详情字段 ---------- */
 .detail-block { margin-bottom: 16px; }
+/* 生成完成后结果区块高亮闪烁，提示结果位置 */
+.flash-hint { animation: flashHint 2.2s ease-out; }
+@keyframes flashHint {
+  0%   { box-shadow: 0 0 0 3px var(--primary); background: #eef4fb; }
+  60%  { box-shadow: 0 0 0 3px var(--primary); background: #eef4fb; }
+  100% { box-shadow: 0 0 0 0 transparent; background: var(--surface); }
+}
 .card-h-actions { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
 .detail-section h2 {
   font-size: 15px; font-weight: 600; margin-bottom: 14px;
