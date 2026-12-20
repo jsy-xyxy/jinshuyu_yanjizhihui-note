@@ -1,3 +1,4 @@
+// Author: jinshuyu_
 package com.yanji.zhihui.service.impl;
 
 import com.yanji.zhihui.entity.KaoyanNote;
@@ -13,10 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 考研笔记业务实现 —— 基础 CRUD + 三个 AI 智能按钮。
- *
- * 关键设计：AI 只处理当前单条笔记（noteId 定位），返回结果立即落库，
- * 前端展示的 ai_* 字段均可人工编辑修改，修正大模型幻觉。
+ * 考研笔记业务实现：基础 CRUD + 三个 AI 按钮。
+ * AI 只处理当前单条笔记，结果落库且允许人工编辑修正幻觉。
  */
 @Service
 public class KaoyanNoteServiceImpl implements KaoyanNoteService {
@@ -46,14 +45,13 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
     @Override
     public void fillCorrectionFlags(KaoyanNote note) {
         if (note == null) return;
-        // current 非空、orig 非空且两者不一致 => 判定为人工校正过
+        // current 与 orig 不一致 => 人工校正过
         note.setCoreCorrected(differs(note.getAiCorePoint(), note.getAiCorePointOrig()));
         note.setTypeCorrected(differs(note.getAiExamType(), note.getAiExamTypeOrig()));
         note.setLevelCorrected(differs(note.getAiReviewLevel(), note.getAiReviewLevelOrig()));
         note.setMistakeCorrected(differs(note.getAiMistakeTip(), note.getAiMistakeTipOrig()));
     }
 
-    /** 判断 current 与 orig 是否存在实质差异（人工校正） */
     private static boolean differs(String current, String original) {
         return current != null && original != null && !current.trim().equals(original.trim());
     }
@@ -73,7 +71,7 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
     @Override
     @Transactional
     public void updateAll(KaoyanNote note) {
-        // 人工编辑：整行更新，AI 字段一并写回，用于修正幻觉
+        // 人工编辑：整行更新，AI 字段一并写回
         mapper.updateById(note);
         mapper.updateAiFields(note);
     }
@@ -89,7 +87,7 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         return mapper.searchForConfuse(keyword, excludeId);
     }
 
-    /** 按钮1：解析考点 / 题型 / 优先级，三项一次调用，按行解析后落库 */
+    /** 按钮1：解析考点/题型/优先级，三项一次调用 */
     @Override
     @Transactional
     public void analyzeNote(Long noteId) {
@@ -105,7 +103,7 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
                 + "\n资料来源：" + note.getSourceInfo();
 
         String result = stripCodeFence(aiClient.chat(systemPrompt, userPrompt));
-        // 宽松解析：兼容全角/半角冒号、"核心考点"、行首序号、markdown 加粗等模型常见输出变体
+        // 宽松解析：兼容全半角冒号、序号、markdown 加粗等模型输出变体
         boolean gotCore = false, gotType = false, gotLevel = false;
         String corePoint = null, examType = null, reviewLevel = null;
         for (String raw : AiClient.splitLines(result)) {
@@ -121,29 +119,27 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
                 reviewLevel = normalizeReviewLevel(value); gotLevel = true;
             }
         }
-        // 三项都没解析到：明确报错，避免按钮点了没反应被误认为故障
         if (!gotCore && !gotType && !gotLevel) {
             throw new IllegalStateException("大模型返回内容无法解析，请稍后重试");
         }
-        // 关键：只把本次真正生成并解析成功的字段交给 updateAiGenerated，
-        // 绝不能把从数据库读出的完整 note（含其它字段当前值）传进去，
-        // 否则会把其它字段的人工校正值错误写回 ai_*_orig 原判快照，抹掉幻觉治理对照。
+        // 关键：只传本次生成的字段。若把数据库读出的完整 note 传进去，
+        // 其它字段的当前值会被误写回 ai_*_orig 快照，抹掉人工校正对照。
         KaoyanNote generated = new KaoyanNote();
         generated.setId(noteId);
         if (gotCore) generated.setAiCorePoint(corePoint);
         if (gotType) generated.setAiExamType(examType);
         if (gotLevel) generated.setAiReviewLevel(reviewLevel);
-        mapper.updateAiGenerated(generated); // 仅本次字段：AI 结果 + 原判快照同时落库
+        mapper.updateAiGenerated(generated); // AI 结果 + 原判快照落库
 
-        // 复习闭环：解析出优先级后自动排下次复习时间（必背1天/熟悉3天/了解7天）
+        // 复习闭环：解析出优先级后自动排下次复习时间
         if (gotLevel) {
-            note.setAiReviewLevel(reviewLevel); // 用本次新解析的优先级参与排期计算
+            note.setAiReviewLevel(reviewLevel);
             note.setNextReviewTime(calcNextReview(note));
             mapper.updateReviewSchedule(note);
         }
     }
 
-    /** 按钮2：生成易错&出题陷阱提醒，落库到 ai_mistake_tip */
+    /** 按钮2：生成易错&出题陷阱提醒 */
     @Override
     @Transactional
     public void generateMistakeTip(Long noteId) {
@@ -156,14 +152,13 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         String userPrompt = "知识点摘抄：" + note.getOriginalText();
 
         String result = stripCodeFence(aiClient.chat(systemPrompt, userPrompt));
-        // 只更新本次字段的 current 与 orig 快照，避免污染其它字段的人工校正对照
         KaoyanNote generated = new KaoyanNote();
         generated.setId(noteId);
         generated.setAiMistakeTip(result);
-        mapper.updateAiGenerated(generated);
+        mapper.updateAiGenerated(generated); // 只更新本次字段，避免污染其它字段的校正对照
     }
 
-    /** 按钮3：潜在混淆知识点方向提示，落库到 ai_confuse_hint（仅文字，人做最终绑定） */
+    /** 按钮3：混淆方向提示（仅文字，人工确认绑定） */
     @Override
     @Transactional
     public void generateConfuseHint(Long noteId) {
@@ -178,45 +173,39 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
                 + "\n已提炼核心考点：" + (note.getAiCorePoint() == null ? "无" : note.getAiCorePoint());
 
         String result = stripCodeFence(aiClient.chat(systemPrompt, userPrompt));
-        // 与其它两个按钮一致：只更新本次字段，避免误覆盖其它字段
         KaoyanNote generated = new KaoyanNote();
         generated.setId(noteId);
         generated.setAiConfuseHint(result);
-        mapper.updateAiFields(generated); // AI 结果落库
+        mapper.updateAiFields(generated);
     }
 
-    /* ========== AI 输出清洗辅助方法 ========== */
-
-    /**
-     * 去掉模型常见的 markdown 代码围栏包裹，例如 ```markdown ... ```。
-     * 部分模型会把整段回答放进代码块，直接落库会在前端显示多余的 ``` 字样。
-     */
+    /** 去掉模型输出的 markdown 代码围栏包裹 */
     private static String stripCodeFence(String text) {
         if (text == null) return "";
         String s = text.trim();
         if (s.startsWith("```")) {
             int firstLineEnd = s.indexOf('\n');
             if (firstLineEnd > 0) {
-                s = s.substring(firstLineEnd + 1); // 去掉首行 ```语言标记
+                s = s.substring(firstLineEnd + 1);
             }
             int fenceEnd = s.lastIndexOf("```");
             if (fenceEnd >= 0) {
-                s = s.substring(0, fenceEnd);      // 去掉结尾 ```
+                s = s.substring(0, fenceEnd);
             }
         }
         return s.trim();
     }
 
-    /** 去掉行首序号、markdown 加粗符号、列表符号 */
+    /** 去掉行首序号、加粗符号、列表符号 */
     private static String stripDecoration(String raw) {
         String s = raw == null ? "" : raw.trim();
         s = s.replace("**", "").replace("__", "");
-        s = s.replaceFirst("^[-*•]\\s*", "");          // - / * / • 列表符
-        s = s.replaceFirst("^\\d+[.、)]\\s*", "");     // 1. / 1、/ 1)
+        s = s.replaceFirst("^[-*•]\\s*", "");
+        s = s.replaceFirst("^\\d+[.、)]\\s*", "");
         return s.trim();
     }
 
-    /** 按中英文冒号切分成 key/value；无冒号返回 null */
+    /** 按中英文冒号切分 key/value，无冒号返回 null */
     private static String[] splitKeyValue(String line) {
         int idx = line.indexOf('：');
         if (idx < 0) idx = line.indexOf(':');
@@ -227,7 +216,7 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         return new String[]{key, value};
     }
 
-    /** 把题型归一到三个枚举值之一，识别不到则保留原值 */
+    /** 题型归一化：选择题/简答题/论述题 */
     private static String normalizeExamType(String value) {
         String v = value.replaceAll("[《》\\s（）()]", "");
         if (v.contains("选择")) return "选择题";
@@ -236,7 +225,7 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         return value;
     }
 
-    /** 把优先级归一到三个枚举值之一 */
+    /** 优先级归一化：必背/熟悉/了解 */
     private static String normalizeReviewLevel(String value) {
         String v = value.replaceAll("[《》\\s（）()]", "");
         if (v.contains("必背")) return "必背";
@@ -244,8 +233,6 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         if (v.contains("了解")) return "了解";
         return value;
     }
-
-    /* ========== 创新点：复习闭环 ========== */
 
     @Override
     public List<KaoyanNote> findDueNotes() {
@@ -261,24 +248,14 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         if (note == null) {
             throw new IllegalArgumentException("笔记不存在");
         }
-        // 校验掌握度取值，非法值归一为「巩固中」
-        String status = normalizeMastery(masteryStatus);
-        note.setMasteryStatus(status);
-        // 本次复习算作新一轮，供间隔算法计算增长指数；SQL 中 review_count 同步 +1
+        note.setMasteryStatus(normalizeMastery(masteryStatus));
+        // SQL 中 review_count 同步 +1，作为间隔算法的增长指数
         note.setReviewCount((note.getReviewCount() == null ? 0 : note.getReviewCount()) + 1);
         note.setNextReviewTime(calcNextReview(note));
         mapper.updateReview(note);
     }
 
-    /**
-     * 创新点：复习排期可视化 —— 预测未来若干次复习的日期与间隔。
-     * 用同一套间隔重复算法正向推演，让用户直观看到「记得越牢、间隔越长」的曲线。
-     * 只做本地确定性计算，不调用 AI、不写库、不新增表。
-     *
-     * @param noteId 笔记ID
-     * @param steps  预测次数（1-8）
-     * @return 每次复习的序号、间隔天数、预计日期，以及假设的掌握度
-     */
+    /** 复习排期可视化：用同一套间隔算法正向推演未来 N 次复习，不调 AI、不写库 */
     @Override
     public List<Map<String, Object>> previewReviewPlan(Long noteId, int steps) {
         KaoyanNote note = mapper.findById(noteId);
@@ -293,14 +270,13 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
 
         List<Map<String, Object>> plan = new ArrayList<>();
         long cursor = System.currentTimeMillis();
-        // 若已排期且尚未到期，从排期日作为起点向后推演，保持与首页「今日待复习」一致
         if (note.getNextReviewTime() != null && note.getNextReviewTime().getTime() > cursor) {
             cursor = note.getNextReviewTime().getTime();
         }
-        // 推演时假设每次都评为「巩固中」（growth=1.6），呈现典型复习曲线
+        // 推演假设每次「巩固中」，呈现典型复习曲线
         for (int i = 1; i <= steps; i++) {
             double rawDays = intervalDays(baseDays, "巩固中", done + i);
-            double days = Math.round(rawDays * 10) / 10.0; // 保留一位小数，避免浮点尾数影响展示
+            double days = Math.round(rawDays * 10) / 10.0; // 保留一位小数
             cursor += Math.round(days * 24 * 60 * 60 * 1000);
             Map<String, Object> item = new HashMap<>();
             item.put("step", i);
@@ -312,7 +288,6 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         return plan;
     }
 
-    /** 掌握度归一化 */
     private static String normalizeMastery(String value) {
         if (value == null) return "巩固中";
         if (value.contains("掌握") && !value.contains("未")) return "已掌握";
@@ -322,14 +297,9 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
     }
 
     /**
-     * 间隔重复调度算法（借鉴艾宾浩斯遗忘曲线与 SM-2 的简化思想）：
-     * 1. 基础间隔由 AI 优先级决定：必背 1 天 / 熟悉 3 天 / 了解 7 天；
-     * 2. 每成功复习一次，间隔按增长因子指数放大：interval = base × growth^reviewCount；
-     * 3. 增长因子由掌握度决定：已掌握 2.2、巩固中 1.6、未掌握 0.6 且清零累积重新加密；
-     * 4. 封顶 60 天，避免间隔过长导致完全遗忘；最短 0.5 天。
-     *
-     * 相比固定间隔，这体现了「记得越牢、复习越稀疏；没记住就加密」的记忆规律，
-     * 也是本系统除 AI 能力之外的一个可讲解的真实算法点。
+     * 间隔重复算法（借鉴艾宾浩斯遗忘曲线与 SM-2 简化思想）：
+     * 基础间隔由 AI 优先级定（必背1/熟悉3/了解7天），
+     * interval = base × growth^reviewCount，增长因子由掌握度定（已掌握2.2/巩固中1.6/未掌握0.6清零）。
      */
     private static Date calcNextReview(KaoyanNote note) {
         String level = note.getAiReviewLevel() == null ? "" : note.getAiReviewLevel();
@@ -339,28 +309,24 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         return new Date(System.currentTimeMillis() + Math.round(days * 24 * 60 * 60 * 1000));
     }
 
-    /** 基础间隔：AI 优先级决定（必背1天 / 熟悉3天 / 了解或未解析7天） */
+    /** 基础间隔：必背1天 / 熟悉3天 / 了解或未解析7天 */
     private static int baseInterval(String level) {
         if (level.contains("必背")) return 1;
         if (level.contains("熟悉")) return 3;
         return 7;
     }
 
-    /**
-     * 间隔核心公式：interval = base × growth^repetitions，封顶 60 天、最短半天。
-     * 掌握度决定增长因子：未掌握 0.6 且清零累积、已掌握 2.2、其余 1.6。
-     * 抽成独立方法供 calcNextReview 与 previewReviewPlan 共用，保证「实际排期」与「预测曲线」算法一致。
-     */
+    /** 间隔核心公式：与 calcNextReview、previewReviewPlan 共用，保证排期与预测曲线一致 */
     private static double intervalDays(int baseDays, String mastery, int repetitions) {
         double growth;
         int reps = repetitions;
         if (mastery != null && mastery.contains("未")) {
             growth = 0.6;
-            reps = 0;             // 没记住：清零累积，回到短间隔重新加密
+            reps = 0;        // 没记住：清零累积，重新加密
         } else if (mastery != null && mastery.contains("已掌握")) {
-            growth = 2.2;         // 记得牢：间隔快速拉长
+            growth = 2.2;    // 记得牢：间隔快速拉长
         } else {
-            growth = 1.6;         // 巩固中或未设置：温和增长
+            growth = 1.6;    // 巩固中：温和增长
         }
         double days = baseDays * Math.pow(growth, reps);
         return Math.max(0.5, Math.min(60, days)); // 最短半天、最长 60 天

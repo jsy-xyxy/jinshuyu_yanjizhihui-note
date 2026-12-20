@@ -1,3 +1,4 @@
+// Author: jinshuyu_
 package com.yanji.zhihui.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -15,13 +16,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 
 /**
  * 大模型 API 客户端（OpenAI 兼容协议，适配 DeepSeek / 通义 / Kimi 等）。
- *
- * 安全约束：
- * - API-KEY 从 application.yml / application-local.yml 读取，严禁硬编码提交 Git；
- * - 只处理传入的单条笔记文本，不访问数据库、不做全库批量调用。
- *
- * 轨道B说明：本类是 AI 能力落地的核心，AI 返回结果由调用方落库保存，
- * 并允许用户在前端人工修改，以规避大模型幻觉。
+ * 密钥从配置文件读取、严禁硬编码提交；只处理单条笔记文本，不做全库批量调用。
  */
 @Component
 public class AiClient {
@@ -37,7 +32,7 @@ public class AiClient {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    /** 带超时的 RestTemplate：连接 5 秒、读取 30 秒，避免网络异常时请求一直挂起 */
+    /** 连接 5 秒 / 读取 30 秒超时，避免网络异常时请求挂起 */
     private final RestTemplate restTemplate = createRestTemplate();
 
     private static RestTemplate createRestTemplate() {
@@ -47,14 +42,8 @@ public class AiClient {
         return new RestTemplate(factory);
     }
 
-    /**
-     * 调用大模型，返回文本内容。
-     *
-     * @param systemPrompt 系统提示词（规定输出格式）
-     * @param userPrompt   用户提示词（拼接当前笔记原文 + 来源）
-     */
+    /** 调用大模型，返回文本内容 */
     public String chat(String systemPrompt, String userPrompt) {
-        // 未配置密钥时给出明确提示，而不是让底层抛 401 让前端一头雾水
         if (apiKey == null || apiKey.trim().isEmpty()
                 || apiKey.startsWith("你的") || apiKey.contains("填写")) {
             throw new IllegalStateException("尚未配置大模型密钥，请在 application-local.yml 中填写 ai.api-key 后重启");
@@ -104,7 +93,6 @@ public class AiClient {
                     return content;
                 }
             }
-            // 有些服务错误放在 error 字段里
             JsonNode error = root.path("error");
             if (!error.isMissingNode()) {
                 throw new IllegalStateException("大模型返回错误：" + error.path("message").asText("未知错误"));
