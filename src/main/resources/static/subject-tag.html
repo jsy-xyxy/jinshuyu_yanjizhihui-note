@@ -160,7 +160,7 @@
     document.getElementById('smName').addEventListener('keydown', e => { if (e.key === 'Enter') saveSubject(); });
 
     async function delSubject(id) {
-      // 先看笔记数：还有笔记时直接弹窗说明，不再让后端拦截后 toast 一闪而过
+      // 先看活跃笔记数：还有笔记时直接弹窗说明，不再让后端拦截后 toast 一闪而过
       const cnt = subjectCountMap[id] || 0;
       if (cnt > 0) {
         await UI.alert('无法删除科目', '「' + (subjectNameMap[id] || '该科目') + '」名下还有 ' + cnt + ' 条笔记。请先删除这些笔记（可进回收站恢复后再删），或编辑笔记改挂到其他科目。');
@@ -168,9 +168,27 @@
       }
       if (!await UI.confirm('删除科目', '确认删除该科目？删除后不可恢复。')) return;
       UI.loading(true, '删除中…');
-      try { await Api.subjectDelete(id); UI.toast('科目已删除'); await loadSubjects(); }
-      catch (e) { UI.toast(e.message, 'error'); }
-      finally { UI.loading(false); }
+      try {
+        await Api.subjectDelete(id);
+        UI.toast('科目已删除');
+        await loadSubjects();
+      } catch (e) {
+        // 科目本身没笔记、但回收站里还压着几条：给用户选择是否连回收站一起清掉
+        if (e.message && e.message.indexOf('回收站') >= 0) {
+          UI.loading(false);
+          if (await UI.confirm('清除回收站后删除', e.message + '。是否将回收站中的笔记一并彻底清除并删除科目？此操作不可恢复。')) {
+            UI.loading(true, '删除中…');
+            try {
+              await Api.subjectDelete(id, true);
+              UI.toast('科目及回收站中的笔记已删除');
+              await loadSubjects();
+            } catch (e2) { UI.toast(e2.message, 'error'); }
+            finally { UI.loading(false); }
+          }
+          return;
+        }
+        UI.toast(e.message, 'error');
+      } finally { UI.loading(false); }
     }
 
     /* ---------- 标签 ---------- */

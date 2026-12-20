@@ -51,7 +51,7 @@ const Api = {
   subjectNoteCounts() { return this.get('/api/business/subject/noteCounts'); },
   subjectAdd(o)    { return this.post('/api/business/subject/add', o); },
   subjectUpdate(o) { return this.post('/api/business/subject/update', o); },
-  subjectDelete(id){ return this.post('/api/business/subject/delete?id=' + id); },
+  subjectDelete(id, force){ return this.post('/api/business/subject/delete?id=' + id + (force ? '&force=true' : '')); },
 
   tagList()        { return this.get('/api/business/tag/list'); },
   tagAdd(o)        { return this.post('/api/business/tag/add', o); },

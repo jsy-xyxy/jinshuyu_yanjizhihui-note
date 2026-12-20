@@ -2,6 +2,7 @@
 package com.yanji.zhihui.service.impl;
 
 import com.yanji.zhihui.entity.KaoyanSubject;
+import com.yanji.zhihui.mapper.KaoyanNoteMapper;
 import com.yanji.zhihui.mapper.KaoyanSubjectMapper;
 import com.yanji.zhihui.service.KaoyanSubjectService;
 import org.springframework.stereotype.Service;
@@ -14,9 +15,11 @@ import java.util.Map;
 public class KaoyanSubjectServiceImpl implements KaoyanSubjectService {
 
     private final KaoyanSubjectMapper mapper;
+    private final KaoyanNoteMapper noteMapper;
 
-    public KaoyanSubjectServiceImpl(KaoyanSubjectMapper mapper) {
+    public KaoyanSubjectServiceImpl(KaoyanSubjectMapper mapper, KaoyanNoteMapper noteMapper) {
         this.mapper = mapper;
+        this.noteMapper = noteMapper;
     }
 
     @Override
@@ -48,12 +51,19 @@ public class KaoyanSubjectServiceImpl implements KaoyanSubjectService {
 
     @Override
     @Transactional
-    public void delete(Long id) {
-        // 业务约束：科目下仍有笔记时不允许删除，避免脏数据。
-        // 计数须包含回收站中的软删笔记（它们仍通过外键引用科目），否则物理删除会撞外键
-        int cnt = mapper.countAllNotesBySubjectId(id);
-        if (cnt > 0) {
-            throw new IllegalStateException("该科目下仍有 " + cnt + " 条笔记（含回收站中的），请先彻底删除这些笔记，或在编辑笔记时改挂到其他科目");
+    public void delete(Long id, boolean force) {
+        // 业务约束：仍有活跃笔记时不允许删除，避免脏数据
+        int active = mapper.countNotesBySubjectId(id);
+        if (active > 0) {
+            throw new IllegalStateException("该科目下仍有 " + active + " 条笔记，请先删除这些笔记，或在编辑笔记时改挂到其他科目");
+        }
+        // 只剩回收站中的软删笔记时默认也拦截（防止误删不可恢复）；force=true 表示用户已确认连回收站一起清除
+        int trashed = mapper.countAllNotesBySubjectId(id);
+        if (trashed > 0 && !force) {
+            throw new IllegalStateException("该科目在回收站中还有 " + trashed + " 条笔记，可先清空回收站后再删除科目");
+        }
+        if (trashed > 0) {
+            noteMapper.purgeBySubjectId(id); // 先物理清除回收站笔记，再删科目，避免外键冲突
         }
         mapper.deleteById(id);
     }

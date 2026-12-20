@@ -23,6 +23,9 @@ public interface KaoyanNoteMapper {
 
     int deleteById(Long id);
 
+    /** 按科目物理删除全部笔记（含回收站中的）：供删除科目前清理外键引用 */
+    int purgeBySubjectId(@Param("subjectId") Long subjectId);
+
     KaoyanNote findById(Long id);
 
     /**

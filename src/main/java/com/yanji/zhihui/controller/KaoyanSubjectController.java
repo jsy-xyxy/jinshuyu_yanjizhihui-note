@@ -44,8 +44,9 @@ public class KaoyanSubjectController {
     }
 
     @PostMapping("/delete")
-    public Result<?> delete(@RequestParam Long id) {
-        service.delete(id);
-        return Result.ok("删除科目成功", null);
+    public Result<?> delete(@RequestParam Long id,
+                            @RequestParam(defaultValue = "false") boolean force) {
+        service.delete(id, force);
+        return Result.ok(force ? "科目及回收站中的笔记已一并删除" : "删除科目成功", null);
     }
 }

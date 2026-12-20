@@ -13,5 +13,6 @@ public interface KaoyanSubjectService {
     KaoyanSubject findById(Long id);
     void add(KaoyanSubject subject);
     void update(KaoyanSubject subject);
-    void delete(Long id);
+    /** force=false 时仅回收站有笔记也会拦截；force=true 连回收站笔记一并彻底清除后删除科目 */
+    void delete(Long id, boolean force);
 }

@@ -152,6 +152,11 @@
         DELETE FROM kaoyan_note WHERE id = #{id}
     </delete>
 
+    <!-- 删除科目前按科目彻底清除其全部笔记（含回收站中的软删笔记） -->
+    <delete id="purgeBySubjectId">
+        DELETE FROM kaoyan_note WHERE subject_id = #{subjectId}
+    </delete>
+
     <select id="findById" parameterType="long" resultMap="NoteWithName">
         SELECT <include refid="noteColumns"/>
         FROM kaoyan_note n
