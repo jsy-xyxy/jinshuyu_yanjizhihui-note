@@ -49,9 +49,11 @@ public class KaoyanSubjectServiceImpl implements KaoyanSubjectService {
     @Override
     @Transactional
     public void delete(Long id) {
-        // 业务约束：科目下仍有笔记时不允许删除，避免脏数据
-        if (mapper.countNotesBySubjectId(id) > 0) {
-            throw new IllegalStateException("该科目下仍有笔记，请先迁移或删除笔记后再删除科目");
+        // 业务约束：科目下仍有笔记时不允许删除，避免脏数据。
+        // 计数须包含回收站中的软删笔记（它们仍通过外键引用科目），否则物理删除会撞外键
+        int cnt = mapper.countAllNotesBySubjectId(id);
+        if (cnt > 0) {
+            throw new IllegalStateException("该科目下仍有 " + cnt + " 条笔记（含回收站中的），请先彻底删除这些笔记，或在编辑笔记时改挂到其他科目");
         }
         mapper.deleteById(id);
     }

@@ -35,6 +35,10 @@
         SELECT COUNT(*) FROM kaoyan_note WHERE subject_id = #{subjectId} AND deleted = 0
     </select>
 
+    <select id="countAllNotesBySubjectId" parameterType="long" resultType="int">
+        SELECT COUNT(*) FROM kaoyan_note WHERE subject_id = #{subjectId}
+    </select>
+
     <select id="countNotesGroupBySubject" resultType="map">
         SELECT subject_id AS subjectId, COUNT(*) AS cnt
         FROM kaoyan_note WHERE deleted = 0 GROUP BY subject_id

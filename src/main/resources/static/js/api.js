@@ -132,14 +132,33 @@ const UI = {
     return wrap;
   },
 
-  /** 成功/失败提示，type: 'success' | 'error' */
+  /** 成功/失败提示，type: 'success' | 'error'；错误提示停留更久便于阅读 */
   toast(msg, type) {
     type = type || 'success';
     const el = document.createElement('div');
     el.className = 'toast' + (type === 'error' ? ' error' : '');
     el.textContent = msg;
     this._ensureToastWrap().appendChild(el);
-    setTimeout(() => { el.remove(); }, 3200);
+    setTimeout(() => { el.remove(); }, type === 'error' ? 6000 : 3200);
+  },
+
+  /** 信息弹窗：仅一个「知道了」按钮，用于必须被看到的提醒 */
+  alert(title, message) {
+    return new Promise(resolve => {
+      const mask = document.createElement('div');
+      mask.className = 'modal-mask show';
+      mask.innerHTML =
+        '<div class="modal">' +
+        '<h3>' + escapeHtml(title) + '</h3>' +
+        '<p>' + escapeHtml(message) + '</p>' +
+        '<div class="actions">' +
+          '<button class="btn btn-primary" data-ok>知道了</button>' +
+        '</div></div>';
+      document.body.appendChild(mask);
+      const done = () => { mask.remove(); resolve(); };
+      mask.querySelector('[data-ok]').onclick = done;
+      mask.onclick = e => { if (e.target === mask) done(); };
+    });
   },
 
   loading(show, text) {

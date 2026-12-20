@@ -98,11 +98,14 @@
       try {
         const list = await Api.subjectList();
         // 小功能：按科目分组统计笔记数量，一览各科积累情况
-        let countMap = {};
+        const countMap = {}, nameMap = {};
         try {
           const counts = await Api.subjectNoteCounts();
           (counts || []).forEach(c => { countMap[c.subjectId] = Number(c.cnt); });
         } catch (err) { /* 统计失败不影响列表主流程 */ }
+        list.forEach(s => { nameMap[s.id] = s.subjectName; });
+        window.subjectCountMap = countMap;   // 删除科目时直接给出还剩几条笔记
+        window.subjectNameMap = nameMap;
         const body = document.getElementById('sBody');
         body.innerHTML = '';
         if (!list || !list.length) {
@@ -157,7 +160,13 @@
     document.getElementById('smName').addEventListener('keydown', e => { if (e.key === 'Enter') saveSubject(); });
 
     async function delSubject(id) {
-      if (!await UI.confirm('删除科目', '确认删除该科目？若科目下仍有笔记将无法删除。')) return;
+      // 先看笔记数：还有笔记时直接弹窗说明，不再让后端拦截后 toast 一闪而过
+      const cnt = subjectCountMap[id] || 0;
+      if (cnt > 0) {
+        await UI.alert('无法删除科目', '「' + (subjectNameMap[id] || '该科目') + '」名下还有 ' + cnt + ' 条笔记。请先删除这些笔记（可进回收站恢复后再删），或编辑笔记改挂到其他科目。');
+        return;
+      }
+      if (!await UI.confirm('删除科目', '确认删除该科目？删除后不可恢复。')) return;
       UI.loading(true, '删除中…');
       try { await Api.subjectDelete(id); UI.toast('科目已删除'); await loadSubjects(); }
       catch (e) { UI.toast(e.message, 'error'); }
