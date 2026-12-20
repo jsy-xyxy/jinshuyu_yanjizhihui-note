@@ -7,6 +7,7 @@ import com.yanji.zhihui.service.KaoyanSubjectService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.Map;
 
 /** 考研科目业务实现 */
 @Service
@@ -21,6 +22,11 @@ public class KaoyanSubjectServiceImpl implements KaoyanSubjectService {
     @Override
     public List<KaoyanSubject> listAll() {
         return mapper.findAll();
+    }
+
+    @Override
+    public List<Map<String, Object>> noteCountsGroupBySubject() {
+        return mapper.countNotesGroupBySubject();
     }
 
     @Override

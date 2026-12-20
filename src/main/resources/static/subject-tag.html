@@ -30,7 +30,7 @@
           <button class="btn btn-primary" id="sAdd">新增科目</button>
         </div>
         <div class="table-wrap"><table class="data">
-          <thead><tr><th style="width:30%">科目名称</th><th style="width:45%">描述</th><th style="width:10%">排序</th><th style="width:15%">操作</th></tr></thead>
+          <thead><tr><th style="width:26%">科目名称</th><th style="width:40%">描述</th><th style="width:10%">笔记数</th><th style="width:9%">排序</th><th style="width:15%">操作</th></tr></thead>
           <tbody id="sBody"></tbody>
         </table></div>
         <div id="sEmpty"></div>
@@ -113,6 +113,12 @@
       UI.loading(true, '加载科目…');
       try {
         const list = await Api.subjectList();
+        // 小功能：按科目分组统计笔记数量，一览各科积累情况
+        let countMap = {};
+        try {
+          const counts = await Api.subjectNoteCounts();
+          (counts || []).forEach(c => { countMap[c.subjectId] = Number(c.cnt); });
+        } catch (err) { /* 统计失败不影响列表主流程 */ }
         const body = document.getElementById('sBody');
         body.innerHTML = '';
         if (!list || !list.length) {
@@ -121,10 +127,12 @@
         }
         document.getElementById('sEmpty').innerHTML = '';
         list.forEach(s => {
+          const cnt = countMap[s.id] || 0;
           const tr = document.createElement('tr');
           tr.innerHTML =
             '<td class="title">' + escapeHtml(s.subjectName) + '</td>' +
             '<td class="text-sub">' + escapeHtml(s.description || '—') + '</td>' +
+            '<td>' + (cnt > 0 ? cnt + ' 条' : '<span class="text-faint">—</span>') + '</td>' +
             '<td class="text-sub">' + (s.sortNo == null ? '—' : s.sortNo) + '</td>' +
             '<td><div class="op"><button class="btn-link" data-es="' + s.id + '">编辑</button>' +
             '<button class="btn-link danger" data-ds="' + s.id + '">删除</button></div></td>';

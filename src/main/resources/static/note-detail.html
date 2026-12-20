@@ -17,6 +17,7 @@
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn btn-secondary" id="exportBtn">导出复习卡片</button>
+        <button class="btn btn-secondary" id="copyBtn">复制笔记</button>
         <a class="btn btn-secondary" id="reciteSubjectBtn" href="#">背诵本科目</a>
         <button class="btn btn-secondary" id="editBtn">编辑笔记</button>
         <button class="btn btn-danger" id="deleteBtn">删除</button>
@@ -316,6 +317,31 @@
       svg += '</svg>';
       container.innerHTML = svg;
     }
+
+    /** 一键复制笔记全文：考点+原文+易错，粘到聊天/备忘录可直接阅读 */
+    async function copyNote() {
+      if (!currentNote) { UI.toast('笔记尚未加载完成', 'error'); return; }
+      const n = currentNote;
+      const text = [
+        '【核心考点】' + (n.aiCorePoint || '未解析'),
+        '【题型/优先级】' + (n.aiExamType || '未定') + ' / ' + (n.aiReviewLevel || '未定'),
+        '【易错陷阱】' + (n.aiMistakeTip || '暂无'),
+        '【原文】' + (n.originalText || ''),
+        '【来源】' + (n.sourceInfo || '未填写')
+      ].join('\n');
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); ta.remove();
+        }
+        UI.toast('笔记已复制到剪贴板');
+      } catch (e) { UI.toast('复制失败，请手动选择文本复制', 'error'); }
+    }
+    document.getElementById('copyBtn').onclick = copyNote;
 
     /** 导出 Anki 风格复习卡片：正面=考点，背面=原文+陷阱，制表符分隔 */
     function exportCard() {

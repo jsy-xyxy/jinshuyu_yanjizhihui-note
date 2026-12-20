@@ -7,6 +7,7 @@ import com.yanji.zhihui.service.KaoyanSubjectService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /** 考研科目管理控制器 */
 @RestController
@@ -22,6 +23,12 @@ public class KaoyanSubjectController {
     @GetMapping("/list")
     public Result<List<KaoyanSubject>> list() {
         return Result.ok(service.listAll());
+    }
+
+    /** 按科目分组统计笔记数量，供科目管理页展示 */
+    @GetMapping("/noteCounts")
+    public Result<List<Map<String, Object>>> noteCounts() {
+        return Result.ok(service.noteCountsGroupBySubject());
     }
 
     @PostMapping("/add")

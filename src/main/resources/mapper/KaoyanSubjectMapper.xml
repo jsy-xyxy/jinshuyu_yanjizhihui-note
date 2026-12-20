@@ -35,4 +35,9 @@
         SELECT COUNT(*) FROM kaoyan_note WHERE subject_id = #{subjectId}
     </select>
 
+    <select id="countNotesGroupBySubject" resultType="map">
+        SELECT subject_id AS subjectId, COUNT(*) AS cnt
+        FROM kaoyan_note GROUP BY subject_id
+    </select>
+
 </mapper>

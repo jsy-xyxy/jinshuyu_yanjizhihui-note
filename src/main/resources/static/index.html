@@ -47,9 +47,19 @@
         <label for="fKeyword">关键词</label>
         <input type="text" id="fKeyword" placeholder="搜索原文、来源或核心考点">
       </div>
+      <div class="field">
+        <label for="fSort">排序</label>
+        <select id="fSort">
+          <option value="time">录入时间（新→旧）</option>
+          <option value="level">复习优先级（必背→了解）</option>
+          <option value="mastery">掌握度（未掌握→已掌握）</option>
+          <option value="subject">按科目分组</option>
+        </select>
+      </div>
       <div class="actions">
         <button class="btn btn-primary" id="searchBtn">筛选</button>
         <button class="btn btn-secondary" id="resetBtn">重置</button>
+        <button class="btn btn-secondary" id="exportCsvBtn" title="导出全部笔记为 CSV，可导入 Excel/表格软件">导出备份</button>
       </div>
     </div>
 
@@ -169,6 +179,7 @@
           keyword: document.getElementById('fKeyword').value.trim()
         };
         const list = await Api.noteList(params);
+        sortNotes(list);
         const body = document.getElementById('noteBody');
         const empty = document.getElementById('emptyBox');
         body.innerHTML = '';
@@ -228,6 +239,45 @@
       const cls = mastery === '已掌握' ? 'ms-done' : (mastery === '巩固中' ? 'ms-doing' : 'ms-new');
       return '<span class="mastery-tag ' + cls + '">' + escapeHtml(mastery) + '</span>';
     }
+
+    // 小功能：前端排序（复用已拉取的列表数据，不发额外请求）
+    function sortNotes(list) {
+      const mode = document.getElementById('fSort').value;
+      const lvRank = l => ({ '必背': 0, '熟悉': 1, '了解': 2 })[l] != null ? ({ '必背': 0, '熟悉': 1, '了解': 2 })[l] : 3;
+      const msRank = m => ({ '未掌握': 0, '巩固中': 1, '已掌握': 2 })[m] != null ? ({ '未掌握': 0, '巩固中': 1, '已掌握': 2 })[m] : 3;
+      list.sort((a, b) => {
+        if (mode === 'level') return lvRank(a.aiReviewLevel) - lvRank(b.aiReviewLevel) || String(b.createTime || '').localeCompare(String(a.createTime || ''));
+        if (mode === 'mastery') return msRank(a.masteryStatus) - msRank(b.masteryStatus) || String(b.createTime || '').localeCompare(String(a.createTime || ''));
+        if (mode === 'subject') return String(a.subjectName || '').localeCompare(String(b.subjectName || ''), 'zh') || String(b.createTime || '').localeCompare(String(a.createTime || ''));
+        return String(b.createTime || '').localeCompare(String(a.createTime || '')); // time：新→旧
+      });
+    }
+    document.getElementById('fSort').onchange = loadNotes;
+
+    // 小功能：导出全部笔记为 CSV（带 BOM，Excel 直接打开不乱码）
+    document.getElementById('exportCsvBtn').onclick = async () => {
+      UI.loading(true, '生成备份…');
+      try {
+        const list = await Api.noteList({});
+        if (!list || !list.length) { UI.toast('暂无笔记可导出', 'error'); return; }
+        const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const rows = [
+          ['ID', '科目', '标签', '原文', '来源', '核心考点', '题型', '优先级', '掌握度', '复习次数', '下次复习时间', '录入时间'].map(cell).join(',')
+        ];
+        list.forEach(n => {
+          const tagNames = (n.tagIds || '').split(',').filter(Boolean).map(id => (tags.find(t => t.id == id) || {}).tagName).filter(Boolean).join(' ');
+          rows.push([n.id, n.subjectName, tagNames, n.originalText, n.sourceInfo, n.aiCorePoint, n.aiExamType, n.aiReviewLevel, n.masteryStatus, n.reviewCount, n.nextReviewTime, n.createTime].map(cell).join(','));
+        });
+        const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '研记智汇_笔记备份_' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(a.href);
+        UI.toast('已导出 ' + list.length + ' 条笔记');
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    };
 
     document.getElementById('searchBtn').onclick = loadNotes;
     // 小细节：关键词输入框支持回车直接筛选

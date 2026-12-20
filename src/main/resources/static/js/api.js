@@ -48,6 +48,7 @@ const Api = {
   logout()                  { return this.post('/api/auth/logout'); },
 
   subjectList()    { return this.get('/api/business/subject/list'); },
+  subjectNoteCounts() { return this.get('/api/business/subject/noteCounts'); },
   subjectAdd(o)    { return this.post('/api/business/subject/add', o); },
   subjectUpdate(o) { return this.post('/api/business/subject/update', o); },
   subjectDelete(id){ return this.post('/api/business/subject/delete?id=' + id); },
