@@ -475,4 +475,5 @@ table.data td .op { display: flex; gap: 8px; align-items: center; }
 table.data { table-layout: fixed; word-wrap: break-word; }
 table.data td { overflow-wrap: break-word; }
 table.data td.time { font-size: 13px; white-space: nowrap; color: var(--text-sub); }
+table.data tr.row-link { cursor: pointer; }
 .tag-chip, .level-tag, .mastery-tag, .badge { white-space: nowrap; }

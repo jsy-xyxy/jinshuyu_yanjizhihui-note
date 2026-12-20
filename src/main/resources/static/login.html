@@ -33,6 +33,10 @@
     const form = document.getElementById('loginForm');
     const errLogin = document.getElementById('errLogin');
 
+    // 小细节：记住上次登录的账号（只记账号，不存密码）
+    const savedUser = localStorage.getItem('yj_last_user');
+    if (savedUser) document.getElementById('username').value = savedUser;
+
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const username = document.getElementById('username').value.trim();
@@ -46,6 +50,7 @@
       btn.disabled = true; btn.textContent = '登录中…';
       try {
         const data = await Api.login(username, password);
+        localStorage.setItem('yj_last_user', username);
         sessionStorage.setItem('realName', data && data.realName ? data.realName : '管理员');
         location.href = '/index.html';
       } catch (err) {

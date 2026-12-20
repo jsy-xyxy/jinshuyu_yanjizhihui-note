@@ -183,6 +183,7 @@
         tags.forEach(t => tagMap[t.id] = t);
         list.forEach(n => {
           const tr = document.createElement('tr');
+          tr.className = 'row-link';
           const excerpt = n.originalText.replace(/\s+/g, ' ');
           const tagHtml = (n.tagIds || '').split(',').filter(Boolean).map(id => {
             const t = tagMap[id];
@@ -191,14 +192,16 @@
             return '<span class="tag-chip"><span class="dot" style="background:' + color + '"></span>' + escapeHtml(t.tagName) + '</span>';
           }).join('');
           tr.innerHTML =
-            '<td><a class="title" href="/note-detail.html?id=' + n.id + '">' + escapeHtml(excerpt.slice(0, 60)) + (excerpt.length > 60 ? '…' : '') + '</a>' +
+            '<td title="' + escapeHtml(excerpt) + '"><a class="title" href="/note-detail.html?id=' + n.id + '">' + escapeHtml(excerpt.slice(0, 60)) + (excerpt.length > 60 ? '…' : '') + '</a>' +
               '<span class="excerpt">' + escapeHtml(n.sourceInfo || '未填写来源') + '</span></td>' +
             '<td>' + escapeHtml(n.subjectName || '—') + '</td>' +
             '<td>' + (tagHtml || '<span class="text-faint">—</span>') + '</td>' +
             '<td>' + (n.aiCorePoint ? escapeHtml(n.aiCorePoint.slice(0, 40)) : '<span class="text-faint">未解析</span>') + '</td>' +
             '<td>' + levelTag(n.aiReviewLevel) + '</td>' +
             '<td>' + masteryTag(n.masteryStatus) + '</td>' +
-            '<td class="time">' + escapeHtml(fmtTime(n.createTime)) + '</td>';
+            '<td class="time" title="' + escapeHtml(String(n.createTime || '').replace('T', ' ')) + '">' + escapeHtml(fmtTime(n.createTime)) + '</td>';
+          // 小细节：整行可点击进入详情，不必精确点中标题链接
+          tr.addEventListener('click', () => { location.href = '/note-detail.html?id=' + n.id; });
           body.appendChild(tr);
         });
       } catch (e) {
@@ -227,6 +230,8 @@
     }
 
     document.getElementById('searchBtn').onclick = loadNotes;
+    // 小细节：关键词输入框支持回车直接筛选
+    document.getElementById('fKeyword').addEventListener('keydown', e => { if (e.key === 'Enter') loadNotes(); });
     document.getElementById('resetBtn').onclick = () => {
       document.getElementById('fSubject').value = '';
       document.getElementById('fTag').value = '';

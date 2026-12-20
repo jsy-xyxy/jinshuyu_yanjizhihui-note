@@ -57,8 +57,8 @@
   <div class="modal-mask" id="subjectModal">
     <div class="modal">
       <h3 id="smTitle">新增科目</h3>
-      <div class="field"><label>科目名称 <span class="req">*</span></label><input id="smName" placeholder="如：数据结构"></div>
-      <div class="field"><label>描述</label><input id="smDesc" placeholder="选填"></div>
+      <div class="field"><label>科目名称 <span class="req">*</span></label><input id="smName" maxlength="30" placeholder="如：数据结构"></div>
+      <div class="field"><label>描述</label><input id="smDesc" maxlength="200" placeholder="选填"></div>
       <div class="field"><label>排序号</label><input id="smSort" type="number" value="0"></div>
       <div class="actions">
         <button class="btn btn-secondary" data-close>取消</button>
@@ -71,7 +71,7 @@
   <div class="modal-mask" id="tagModal">
     <div class="modal">
       <h3 id="tmTitle">新增标签</h3>
-      <div class="field"><label>标签名称 <span class="req">*</span></label><input id="tmName" placeholder="如：高频考点"></div>
+      <div class="field"><label>标签名称 <span class="req">*</span></label><input id="tmName" maxlength="20" placeholder="如：高频考点"></div>
       <div class="field"><label>颜色</label><input id="tmColor" type="color" value="#2C5282" style="width:100%;padding:2px;height:36px"></div>
       <div class="actions">
         <button class="btn btn-secondary" data-close>取消</button>
