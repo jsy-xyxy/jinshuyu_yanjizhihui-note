@@ -129,7 +129,7 @@
 ### 3.3 目录结构
 
 ```
-yanji-zhihui-kaoyan-note/
+jinshuyu_研记智汇/
 ├── sql/init.sql                          # 建表语句 + 基础测试数据（压缩包根目录也放一份）
 ├── screenshots/                          # 11 张系统真实运行截图（README 第 6 章引用）
 ├── pom.xml                               # Maven 依赖
