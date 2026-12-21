@@ -4,8 +4,11 @@ package com.yanji.zhihui.exception;
 import com.yanji.zhihui.common.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * 全局异常处理器。
@@ -24,6 +27,27 @@ public class GlobalExceptionHandler {
     public Result<?> handleBusiness(RuntimeException e) {
         log.warn("业务异常: {}", e.getMessage());
         return Result.fail(e.getMessage() == null ? "操作失败" : e.getMessage());
+    }
+
+    /** 缺少必要参数：明确告知缺什么，返回 400 而非笼统的"系统繁忙" */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public Result<?> handleMissingParam(MissingServletRequestParameterException e) {
+        log.warn("缺少参数: {}", e.getParameterName());
+        return Result.fail(400, "缺少必要参数：" + e.getParameterName());
+    }
+
+    /** 参数类型错误（如把字母传给数字型 id）：返回 400 并指明参数名 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public Result<?> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        log.warn("参数类型错误: {}", e.getName());
+        return Result.fail(400, "参数 " + e.getName() + " 的格式不正确");
+    }
+
+    /** 请求体不是合法 JSON：返回 400 提示调用方检查请求体 */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Result<?> handleUnreadable(HttpMessageNotReadableException e) {
+        log.warn("请求体解析失败");
+        return Result.fail(400, "请求体格式错误，应为 JSON");
     }
 
     /** 兜底异常：记录日志，返回通用提示，不暴露堆栈给用户 */

@@ -36,4 +36,11 @@ public class Result<T> {
         r.setMsg(msg);
         return r;
     }
+
+    /** 指定状态码的失败返回（如 400 参数错误），便于前端区分"参数问题"与"系统故障" */
+    public static <T> Result<T> fail(int code, String msg) {
+        Result<T> r = fail(msg);
+        r.setCode(code);
+        return r;
+    }
 }
