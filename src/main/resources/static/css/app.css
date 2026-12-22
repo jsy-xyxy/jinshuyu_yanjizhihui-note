@@ -44,6 +44,7 @@ a:hover { text-decoration: underline; }
 .sidebar {
   position: fixed;
   left: 0; top: 0; bottom: 0;
+  height: 100vh;
   width: 220px;
   background: var(--surface);
   border-right: 1px solid var(--border);
@@ -103,7 +104,32 @@ a:hover { text-decoration: underline; }
   font-family: inherit;
 }
 .sidebar .user button:hover { background: var(--bg); }
-body.has-sidebar { padding-left: 220px; }
+/* 右侧内容区：与侧边栏同高（100vh）的独立滚动视口，页面本身不整体滚动 */
+html { height: 100%; }
+/* 有侧边栏时锁住整页滚动，让滚动只发生在右侧内容区（body 成为真正的滚动容器） */
+@supports selector(:has(*)) {
+  html:has(body.has-sidebar) { height: 100%; overflow: hidden; }
+}
+body.has-sidebar {
+  padding-left: 220px;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+/* 内容视口滚动条收细，不抢正文视线 */
+body.has-sidebar::-webkit-scrollbar { width: 12px; }
+body.has-sidebar::-webkit-scrollbar-track { background: transparent; }
+body.has-sidebar::-webkit-scrollbar-thumb {
+  background: #cfd7e0;
+  border-radius: 6px;
+  border: 3px solid var(--bg);
+}
+body.has-sidebar::-webkit-scrollbar-thumb:hover { background: #b3bfcc; }
+body.has-sidebar { scrollbar-width: thin; scrollbar-color: #cfd7e0 transparent; }
+/* 侧边栏自身也保持不参与内容滚动 */
+.sidebar { overscroll-behavior: contain; }
 
 /* ---------- 主体容器 ---------- */
 .container { max-width: 1180px; margin: 0 auto; padding: 28px; }
@@ -705,7 +731,12 @@ body.immersive .recite-actions-tip { font-size: 13px; }
 
 /* 窄屏：侧边栏折叠为顶部横向导航条 */
 @media (max-width: 900px) {
-  body.has-sidebar { padding-left: 0; }
+  html:has(body.has-sidebar) { height: auto; overflow: visible; }
+  body.has-sidebar {
+    padding-left: 0;
+    height: auto;
+    overflow: visible;
+  }
   .sidebar {
     position: static; width: auto; height: auto;
     flex-direction: row; flex-wrap: wrap; align-items: center;
