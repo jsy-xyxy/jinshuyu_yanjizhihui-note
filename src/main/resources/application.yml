@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: yanji-zhihui
+  # 关闭 AWT 无头模式：服务启动完成后用系统默认浏览器自动打开登录页（见 BrowserLauncher）
+  main:
+    headless: false
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/yanji_zhihui?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true

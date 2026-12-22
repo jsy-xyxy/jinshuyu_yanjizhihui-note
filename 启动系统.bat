@@ -6,6 +6,8 @@ set "DB_PASSWORD=YOUR_DB_PASSWORD"
 set "AI_API_KEY=REMOVED_API_KEY"
 set "JAVA_EXE=D:\java\jdk-17.0.16\bin\javaw.exe"
 set "URL=http://localhost:8080/login.html"
+rem 浏览器由本脚本在服务就绪后统一打开，避免程序内再开一个标签页
+set "APP_OPEN_BROWSER=false"
 
 rem Already running? Just open the browser.
 netstat -ano | findstr /C:":8080 " | findstr /C:"LISTENING" >nul 2>nul
