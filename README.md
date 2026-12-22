@@ -10,7 +10,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 姓名 | 陈远航 |
+| 姓名 | 靳舒宇 |
 | 学号 | 241411040030 |
 | 作品名称 | 研记智汇 —— 考研考点智能摘抄整理系统 |
 | 开发模式 | **轨道B（AI 辅助开发）** |
@@ -142,9 +142,10 @@ yanji-zhihui-kaoyan-note/
 ├── sql/init.sql、sql/demo-notes.sql      # 建表语句 + 基础/演示数据
 ├── screenshots/                          # 19 张系统真实运行截图（README 第 6 章引用）
 ├── pom.xml                               # Maven 依赖
-├── .gitignore                            # 忽略 target/.idea/密钥文件
+├── .gitignore                            # 忽略 target/.idea/本地密钥配置
 ├── app.jar                               # 预编译运行包（不进 Git，打包 zip 时保留）
-├── 启动系统.bat                           # Windows 双击即启动（配环境变量 + 启动后端 + 自动开登录页）
+├── application-local.yml.example          # 本地配置模板（复制为 application-local.yml 后填 MySQL 密码与 AI 密钥，真实配置不进 Git）
+├── 启动系统.bat                           # Windows 双击即启动（读本地配置 + 启动后端 + 自动开登录页，不含密钥）
 ├── 停止系统.bat                           # Windows 双击停止 8080 端口上的服务
 ├── README.md                             # 本文档
 ├── 启动指南.md                            # 双击启动 + 手动备用 + 常见问题
@@ -161,8 +162,7 @@ yanji-zhihui-kaoyan-note/
     │   │   └── impl/                     # Service 实现（含 AI 按钮逻辑与导入排期）
     │   └── controller/                   # 6 个 Controller（含 SystemController）
     └── resources/
-        ├── application.yml               # 主配置（密钥留空/占位）
-        ├── application-local.yml         # 本地密钥配置（.gitignore 忽略，勿提交）
+        ├── application.yml               # 主配置（账号/密钥均为环境变量占位，仓库不含真实密钥）
         ├── mapper/                       # 6 个 Mapper XML
         └── static/                       # 前端页面（原生 HTML/CSS/JS）
             ├── css/app.css               # 全站统一样式（侧边栏布局 + 独立滚动视口）
@@ -301,13 +301,13 @@ return new Date(System.currentTimeMillis() + Math.round(days * 24 * 60 * 60 * 10
 
 ### 5.0 最简单启动：双击「启动系统.bat」（Windows）
 
-在项目根目录**双击「启动系统.bat」**即可，无需敲任何命令。脚本自动完成：写入数据库账号等环境变量 → 用预编译包 `app.jar` 后台启动后端（约 7 秒）→ 等端口就绪后自动打开登录页。用 `admin / 123456` 登录即可。
+在项目根目录**双击「启动系统.bat」**即可，无需敲任何命令。脚本自动完成：用预编译包 `app.jar` 后台启动后端（约 7 秒）→ 等端口就绪后自动打开登录页。用 `admin / 123456` 登录即可。
 
+- 数据库账号与 AI 密钥放在项目根目录的 `application-local.yml`（复制 `application-local.yml.example` 修改，已被 `.gitignore` 忽略，不会进 Git，也不会打进 zip）。
 - 服务已在运行时再次双击，不会重复启动，只会直接打开登录页。
 - 停止服务：双击根目录的「停止系统.bat」。
 - 需要 JDK 17：`D://java//jdk-17.0.16//bin//javaw.exe`；若你的 JDK 路径不同，用记事本改 bat 里的 `JAVA_EXE`。
-- 换机器时若 MySQL root 密码不是 123456，改 bat 里的 `DB_PASSWORD`。
-- AI 功能已内置密钥，双击即用（背诵提纲 / AI 自测题 / 考点解析 / 拍照 OCR）。
+- 换机器时改 `application-local.yml` 里的 MySQL 账号密码与 AI 密钥即可，脚本本身不含任何密钥。
 - 以下 5.1–5.4 为手动方式，供了解原理或脚本不适用时使用。
 
 ### 5.1 版本要求
@@ -329,17 +329,22 @@ mysql -u root -p --default-character-set=utf8mb4 < sql/init.sql
 
 ### 5.3 配置修改
 
-1. 修改 `src/main/resources/application.yml` 中的数据库连接（用户名/密码按本机 MySQL 调整）；
-2. **本地新建** `src/main/resources/application-local.yml`，填入大模型密钥（该文件已被 `.gitignore` 忽略，严禁提交）：
+1. `application.yml` 中的数据库连接与 AI 配置均已用环境变量占位（`DB_USER` / `DB_PASSWORD` / `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` / `AI_VISION_MODEL`），仓库内不含任何真实密钥；
+2. **本地新建**项目根目录下的 `application-local.yml`（可从 `application-local.yml.example` 复制），填入本机 MySQL 账号密码与大模型密钥（该文件已被 `.gitignore` 忽略，严禁提交，也勿打进提交压缩包）：
 
 ```yaml
+spring:
+  datasource:
+    username: root
+    password: 你的MySQL密码
 ai:
   api-key: 你的真实密钥
-  base-url: https://open.bigmodel.cn/api/paas/v4   # 默认智谱 BigModel（可换任意 OpenAI 兼容接口）
-  model: glm-4-flash-250414
+  # 默认已指向智谱 BigModel（可换任意 OpenAI 兼容接口）
+  # base-url: https://open.bigmodel.cn/api/paas/v4
+  # model: glm-4-flash-250414
 ```
 
-> 不填密钥时，基础 CRUD 与登录等功能仍可正常运行；只有三个 AI 按钮需要有效密钥。
+> 不填密钥时，基础 CRUD 与登录等功能仍可正常运行；只有 AI 功能需要有效密钥。
 
 ### 5.4 启动命令
 

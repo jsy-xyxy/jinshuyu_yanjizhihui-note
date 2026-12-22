@@ -1,13 +1,15 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "DB_USER=root"
-set "DB_PASSWORD=YOUR_DB_PASSWORD"
-set "AI_API_KEY=REMOVED_API_KEY"
 set "JAVA_EXE=D:\java\jdk-17.0.16\bin\javaw.exe"
 set "URL=http://localhost:8080/login.html"
 rem 浏览器由本脚本在服务就绪后统一打开，避免程序内再开一个标签页
 set "APP_OPEN_BROWSER=false"
+
+rem 数据库账号与 AI 密钥放在同目录的 application-local.yml（已被 .gitignore 忽略，不会提交）
+if not exist "%~dp0application-local.yml" (
+  echo [INFO] application-local.yml not found. Copy application-local.yml.example to application-local.yml and fill in your MySQL / AI settings.
+)
 
 rem Already running? Just open the browser.
 netstat -ano | findstr /C:":8080 " | findstr /C:"LISTENING" >nul 2>nul
