@@ -103,16 +103,15 @@
     let subjects = [], tags = [];
 
     /* 今日目标进度：已复习条数取真实 last_review_time=今天 的笔记数，目标来自系统设置 */
-    function renderGoalProgress(st, dueList) {
+    function renderGoalProgress(st) {
       const el = document.getElementById('goalLine');
       if (!el) return;
       const goal = Number(Prefs.get('dailyGoal')) || 5;
       const done = (st && typeof st.todayReviewed === 'number') ? st.todayReviewed : 0;
-      const dueN = (dueList || []).length;
       const pct = Math.min(100, Math.round(done / goal * 100));
-      const right = dueN > 0
-        ? '<span class="text-faint">剩余 ' + dueN + ' 条到期</span>'
-        : '<span class="goal-done">今日到期已全部完成</span>';
+      const right = done >= goal
+        ? '<span class="goal-done">已达成今日目标</span>'
+        : '<span class="text-faint">还差 ' + (goal - done) + ' 条达成目标</span>';
       el.innerHTML =
         '<div class="goal-line-top"><span>今日已复习 <b>' + done + '</b> / 目标 ' + goal + ' 条</span>' + right + '</div>' +
         '<div class="goal-bar"><i style="width:' + pct + '%"></i></div>';
@@ -126,7 +125,7 @@
         // 今日已复习进度：取真实复习记录统计（复习=改掌握度即计入），失败不影响待复习列表
         let st = null;
         try { st = await Api.statsOverview(); } catch (e2) { /* 统计失败不阻塞主流程 */ }
-        renderGoalProgress(st, list);
+        renderGoalProgress(st);
         if (!list || list.length === 0) {
           cnt.textContent = '0 条';
           box.innerHTML = '<div class="review-empty">今日没有到期的复习任务，继续保持</div>';
@@ -378,11 +377,12 @@
         if (!list || !list.length) { UI.toast('暂无笔记可导出', 'error'); return; }
         const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
         const rows = [
-          ['ID', '科目', '标签', '原文', '来源', '核心考点', '题型', '优先级', '掌握度', '复习次数', '下次复习时间', '录入时间'].map(cell).join(',')
+          ['ID', '科目', '标签', '原文', '来源', '核心考点', '题型', '优先级', '易错提醒', '混淆方向', '掌握度', '星标', '复习次数', '最近复习时间', '下次复习时间', '录入时间'].map(cell).join(',')
         ];
         list.forEach(n => {
           const tagNames = (n.tagIds || '').split(',').filter(Boolean).map(id => (tags.find(t => t.id == id) || {}).tagName).filter(Boolean).join(' ');
-          rows.push([n.id, n.subjectName, tagNames, n.originalText, n.sourceInfo, n.aiCorePoint, n.aiExamType, n.aiReviewLevel, n.masteryStatus, n.reviewCount, n.nextReviewTime, n.createTime].map(cell).join(','));
+          rows.push([n.id, n.subjectName, tagNames, n.originalText, n.sourceInfo, n.aiCorePoint, n.aiExamType, n.aiReviewLevel,
+            n.aiMistakeTip, n.aiConfuseHint, n.masteryStatus, n.starred === 1 ? '是' : '否', n.reviewCount, n.lastReviewTime, n.nextReviewTime, n.createTime].map(cell).join(','));
         });
         const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
         const a = document.createElement('a');
@@ -414,9 +414,10 @@
             md += '- 原文：' + oneLine(n.originalText) + '\n';
             if (n.aiOutline) md += '- 背诵提纲：' + oneLine(n.aiOutline) + '\n';
             if (n.aiMistakeTip) md += '- 易错提醒：' + oneLine(n.aiMistakeTip) + '\n';
+            if (n.aiConfuseHint) md += '- 混淆方向：' + oneLine(n.aiConfuseHint) + '\n';
             if (n.userAnnotation) md += '- 我的批注：' + oneLine(n.userAnnotation) + '\n';
             if (n.sourceInfo) md += '- 来源：' + oneLine(n.sourceInfo) + '\n';
-            md += '- 复习：' + (n.masteryStatus || '未掌握') + ' · 已复习 ' + (n.reviewCount || 0) + ' 次' +
+            md += '- 复习：' + (n.masteryStatus || '未掌握') + (n.starred === 1 ? ' · ★星标' : '') + ' · 已复习 ' + (n.reviewCount || 0) + ' 次' +
               (n.nextReviewTime ? ' · 下次 ' + String(n.nextReviewTime).replace('T', ' ').slice(0, 16) : '') + '\n';
           });
         });
