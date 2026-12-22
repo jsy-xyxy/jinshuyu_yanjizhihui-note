@@ -1,17 +1,24 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+title ÑĞ¼ÇÖÇ»ã - Æô¶¯ÏµÍ³
 set "JAVA_EXE=D:\java\jdk-17.0.16\bin\javaw.exe"
+if not exist "%JAVA_EXE%" if defined JAVA_HOME if exist "%JAVA_HOME%\bin\javaw.exe" set "JAVA_EXE=%JAVA_HOME%\bin\javaw.exe"
+if not exist "%JAVA_EXE%" set "JAVA_EXE=javaw.exe"
 set "URL=http://localhost:8080/login.html"
-rem æµè§ˆå™¨ç”±æœ¬è„šæœ¬åœ¨æœåŠ¡å°±ç»ªåç»Ÿä¸€æ‰“å¼€ï¼Œé¿å…ç¨‹åºå†…å†å¼€ä¸€ä¸ªæ ‡ç­¾é¡µ
+rem ä¯ÀÀÆ÷ÓÉ±¾½Å±¾ÔÚ·şÎñ¾ÍĞ÷ºóÍ³Ò»´ò¿ª£¬±ÜÃâ³ÌĞòÄÚÔÙ¿ªÒ»¸ö±êÇ©Ò³
 set "APP_OPEN_BROWSER=false"
 
-rem æ•°æ®åº“è´¦å·ä¸ AI å¯†é’¥æ”¾åœ¨åŒç›®å½•çš„ application-local.ymlï¼ˆå·²è¢« .gitignore å¿½ç•¥ï¼Œä¸ä¼šæäº¤ï¼‰
+rem Êı¾İ¿âÕËºÅÓë AI ÃÜÔ¿·ÅÔÚÍ¬Ä¿Â¼µÄ application-local.yml£¨ÒÑ±» .gitignore ºöÂÔ£¬²»»áÌá½»£©
 if not exist "%~dp0application-local.yml" (
-  echo [INFO] application-local.yml not found. Copy application-local.yml.example to application-local.yml and fill in your MySQL / AI settings.
+  echo [´íÎó] È±ÉÙ application-local.yml£¬ÎŞ·¨Á¬½ÓÊı¾İ¿â¡£
+  echo Çë°ÑÍ¬Ä¿Â¼µÄ application-local.yml.example ¸´ÖÆÒ»·İ²¢¸ÄÃûÎª application-local.yml£¬
+  echo È»ºóÓÃ¼ÇÊÂ±¾´ò¿ª£¬ÌîºÃ±¾»ú MySQL ÕËºÅÃÜÂëºÍ AI ÃÜÔ¿ºóÔÙË«»÷±¾½Å±¾¡£
+  pause
+  exit /b 1
 )
 
-rem Already running? Just open the browser.
+rem ·şÎñÒÑÔÚÔËĞĞÔòÖ±½Ó´ò¿ªµÇÂ¼Ò³
 netstat -ano | findstr /C:":8080 " | findstr /C:"LISTENING" >nul 2>nul
 if not errorlevel 1 (
   start "" "%URL%"
@@ -19,18 +26,22 @@ if not errorlevel 1 (
 )
 
 if not exist "%JAVA_EXE%" (
-  echo [ERROR] Java 17 not found at %JAVA_EXE%
+  echo [´íÎó] Î´ÕÒµ½ Java 17£º%JAVA_EXE%
+  echo Çë°²×° JDK 17£¬»òÓÃ¼ÇÊÂ±¾ĞŞ¸Ä±¾½Å±¾ÀïµÄ JAVA_EXE Â·¾¶¡£
   pause
   exit /b 1
 )
 if not exist "%~dp0app.jar" (
-  echo [ERROR] app.jar not found in %~dp0
+  echo [´íÎó] Î´ÕÒµ½ app.jar£¬ÇëÈ·ÈÏËüÓë±¾½Å±¾ÔÚÍ¬Ò»Ä¿Â¼¡£
   pause
   exit /b 1
 )
 
 start "" "%JAVA_EXE%" -jar "%~dp0app.jar"
 
-rem Wait for the service, then open the login page.
-powershell -NoProfile -Command "for($i=0;$i -lt 50;$i++){ try { $r=Invoke-WebRequest -Uri '%URL%' -UseBasicParsing -TimeoutSec 2; if($r.StatusCode -eq 200){ Start-Process '%URL%'; exit 0 } } catch {}; Start-Sleep -Milliseconds 500 }; Write-Host 'Service did not respond within 25 seconds.'"
+powershell -NoProfile -Command "for($i=0;$i -lt 50;$i++){ try { $r=Invoke-WebRequest -Uri '%URL%' -UseBasicParsing -TimeoutSec 2; if($r.StatusCode -eq 200){ Start-Process '%URL%'; exit 0 } } catch {}; Start-Sleep -Milliseconds 500 }; exit 1"
+if errorlevel 1 (
+  echo [ÌáÊ¾] ·şÎñÆô¶¯½ÏÂı»òÉĞÎ´¾ÍĞ÷£¬ÇëÉÔµÈ¼¸ÃëºóÊÖ¶¯´ò¿ª£º%URL%
+  pause
+)
 exit /b 0

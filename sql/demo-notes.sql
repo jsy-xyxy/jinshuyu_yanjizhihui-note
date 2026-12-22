@@ -2,6 +2,10 @@
 -- 执行：mysql -uroot -p yanji_zhihui < sql/demo-notes.sql
 USE yanji_zhihui;
 
+-- 演示数据用到的 C++ 科目不在 init.sql 的基础科目中，这里按需补一条（已存在则自动跳过）
+INSERT IGNORE INTO kaoyan_subject (id, subject_name, description, sort_no)
+VALUES (6, 'C++', '学习代码基础编程基础', 0);
+
 INSERT INTO kaoyan_note
 (subject_id, tag_ids, original_text, source_info, ai_core_point, ai_exam_type, ai_review_level, ai_mistake_tip, ai_confuse_hint, mastery_status, last_review_time, next_review_time, review_count, starred, create_time)
 VALUES
