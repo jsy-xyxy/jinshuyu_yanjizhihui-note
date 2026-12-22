@@ -25,12 +25,14 @@ public class KaoyanNoteController {
     public Result<List<KaoyanNote>> list(@RequestParam(required = false) Long subjectId,
                                          @RequestParam(required = false) Long tagId,
                                          @RequestParam(required = false) String keyword,
-                                         @RequestParam(required = false) Integer starred) {
+                                         @RequestParam(required = false) Integer starred,
+                                         @RequestParam(required = false) String mastery) {
         Map<String, Object> params = new HashMap<>();
         params.put("subjectId", subjectId);
         params.put("tagId", tagId);
         params.put("keyword", keyword);
         params.put("starred", starred);
+        params.put("mastery", mastery);
         return Result.ok(service.findByCondition(params));
     }
 

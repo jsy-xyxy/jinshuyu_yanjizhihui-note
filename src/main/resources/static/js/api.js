@@ -64,6 +64,7 @@ const Api = {
     if (params.tagId) q.set('tagId', params.tagId);
     if (params.keyword) q.set('keyword', params.keyword);
     if (params.starred) q.set('starred', params.starred);
+    if (params.mastery) q.set('mastery', params.mastery);
     return this.get('/api/business/note/list?' + q.toString());
   },
   noteDetail(id)   { return this.get('/api/business/note/detail?id=' + id); },
@@ -121,7 +122,8 @@ const Api = {
   systemConfig()    { return this.get('/api/business/system/config'); },
   systemAiTest()    { return this.post('/api/business/system/ai-test'); },
   systemBackup()    { return this.get('/api/business/system/backup'); },
-  systemRestore(p)  { return this.post('/api/business/system/restore', p); }
+  systemRestore(p)  { return this.post('/api/business/system/restore', p); },
+  systemDiagnosis(s){ return this.post('/api/business/system/diagnosis', s); }
 };
 
 /* ============================================================
@@ -261,6 +263,7 @@ const UI = {
         '<a href="/index.html" data-k="note">笔记工作台</a>' +
         '<a href="/stats.html" data-k="stats">学习统计</a>' +
         '<a href="/subject-tag.html" data-k="subject-tag">科目与标签</a>' +
+        '<a href="/weak.html" data-k="weak">薄弱错题</a>' +
         '<a href="/trash.html" data-k="trash">回收站</a>' +
         '<a href="/backup.html" data-k="backup">备份恢复</a>' +
         '<a href="/settings.html" data-k="settings">系统设置</a>' +

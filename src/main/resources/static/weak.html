@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>薄弱错题本 —— 研记智汇</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <script>document.addEventListener('DOMContentLoaded', function () { UI.renderTopbar('weak'); });</script>
+
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>薄弱错题本</h1>
+        <div class="sub">自测答错、复习反馈「没记住」的笔记自动沉淀在这里，集中攻克</div>
+      </div>
+      <a class="btn btn-primary" id="drillBtn" href="/recite.html?weak=1">只练薄弱项</a>
+    </div>
+
+    <div class="card stat-strip" id="weakSummary"></div>
+
+    <div class="card">
+      <div class="card-h">
+        <span class="t">未掌握笔记</span>
+        <span class="s" id="weakCount"></span>
+      </div>
+      <div class="card-b">
+        <div id="weakList"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><span class="t">闭环说明</span></div>
+      <div class="card-b">
+        <ul class="plain-list">
+          <li>在笔记详情做 AI 自测题，答错会自动打回「未掌握」并缩短复习间隔，出现在这里。</li>
+          <li>背诵模式反馈「没记住」的笔记也会进入本清单。</li>
+          <li>掌握后从清单自动移除——清单只收「当前未掌握」的笔记，无需手动维护。</li>
+          <li>点「只练薄弱项」进入沉浸背诵，专门攻克这些笔记。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    (async () => {
+      UI.loading(true, '加载薄弱清单…');
+      try {
+        const [weak, all] = await Promise.all([
+          Api.noteList({ mastery: '未掌握' }),
+          Api.statsOverview()
+        ]);
+        const m = all.mastery || {};
+        const total = all.total || 0;
+        const weakN = weak.length;
+        const rate = total ? Math.round(weakN / total * 100) : 0;
+        document.getElementById('weakSummary').innerHTML = [
+          { v: weakN, unit: '条', label: '当前薄弱', sub: '未掌握笔记' },
+          { v: m['已掌握'] || 0, unit: '条', label: '已掌握', sub: '继续间隔复习' },
+          { v: m['巩固中'] || 0, unit: '条', label: '巩固中', sub: '正在加深记忆' },
+          { v: rate + '%', unit: '', label: '薄弱占比', sub: '占全部笔记' }
+        ].map(c => '<div class="cell"><div class="l">' + c.label + '</div>' +
+          '<div class="v">' + c.v + '<span class="unit">' + c.unit + '</span></div>' +
+          '<div class="s">' + c.sub + '</div></div>').join('');
+
+        document.getElementById('weakCount').textContent = '共 ' + weakN + ' 条';
+        document.getElementById('drillBtn').style.display = weakN ? '' : 'none';
+
+        if (!weakN) {
+          document.getElementById('weakList').innerHTML =
+            '<div class="review-empty">当前没有薄弱笔记，保持得很好。做一次 AI 自测或背诵反馈就能发现薄弱点。</div>';
+          return;
+        }
+        const levelCls = lv => lv === '必背' ? 'lv-must' : (lv === '熟悉' ? 'lv-fam' : 'lv-know');
+        document.getElementById('weakList').innerHTML = weak.map(n => {
+          const excerpt = (n.aiCorePoint || n.originalText || '').replace(/\s+/g, ' ').slice(0, 60);
+          return '<div class="due-row">' +
+            '<div class="due-main">' +
+              '<a class="due-title" href="/note-detail.html?id=' + n.id + '">' + escapeHtml(excerpt) + '</a>' +
+              '<div class="due-meta">' +
+                '<span class="due-subject">' + escapeHtml(n.subjectName || '') + '</span>' +
+                '<span class="level-tag ' + levelCls(n.aiReviewLevel) + '">' + escapeHtml(n.aiReviewLevel || '未定级') + '</span>' +
+                '<span class="mastery-tag">未掌握</span>' +
+                '<span class="text-faint">已复习 ' + (n.reviewCount || 0) + ' 次</span>' +
+              '</div>' +
+            '</div>' +
+            '<a class="btn btn-secondary btn-sm" href="/recite.html?weak=1&id=' + n.id + '">去背诵</a>' +
+          '</div>';
+        }).join('');
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    })();
+  </script>
+</body>
+</html>

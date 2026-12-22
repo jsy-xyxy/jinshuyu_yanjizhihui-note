@@ -185,6 +185,9 @@
             <if test="p.starred != null and p.starred != ''">
                 AND n.starred = #{p.starred}
             </if>
+            <if test="p.mastery != null and p.mastery != ''">
+                AND n.mastery_status = #{p.mastery}
+            </if>
             <if test="p.keyword != null and p.keyword != ''">
                 AND (n.original_text LIKE CONCAT('%', #{p.keyword}, '%')
                      OR n.source_info LIKE CONCAT('%', #{p.keyword}, '%')

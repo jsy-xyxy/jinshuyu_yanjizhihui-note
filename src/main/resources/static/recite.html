@@ -146,7 +146,10 @@
       try {
         subjects = await Api.subjectList();
         let list, desc;
-        if (params.get('subjectId')) {
+        if (params.get('weak') === '1') {
+          list = buildQueueFromList(await Api.noteList({ mastery: '未掌握' }));
+          desc = '薄弱清单（答错或反馈没记住的笔记） · 共 ' + list.length + ' 张';
+        } else if (params.get('subjectId')) {
           const sid = params.get('subjectId');
           const s = subjects.find(x => x.id == sid);
           list = buildQueueFromList(await Api.noteList({ subjectId: sid }));

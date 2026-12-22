@@ -149,6 +149,55 @@ public class SystemServiceImpl implements SystemService {
         return result;
     }
 
+    @Override
+    public String studyDiagnosis(Map<String, Object> stats) {
+        // 只把汇总数字交给模型，单次调用，不遍历笔记、不批量请求，符合轨道B约束
+        StringBuilder sb = new StringBuilder();
+        sb.append("累计笔记 ").append(stats.getOrDefault("total", 0)).append(" 条；")
+          .append("已解析 ").append(stats.getOrDefault("parsed", 0)).append(" 条；")
+          .append("星标 ").append(stats.getOrDefault("starred", 0)).append(" 条；")
+          .append("累计复习 ").append(stats.getOrDefault("totalReviews", 0)).append(" 次；")
+          .append("连续学习 ").append(stats.getOrDefault("streakDays", 0)).append(" 天。\n");
+        Object lv = stats.get("level");
+        if (lv instanceof Map) {
+            Map<?, ?> m = (Map<?, ?>) lv;
+            sb.append("优先级：必背 ").append(m.get("必背")).append(" / 熟悉 ").append(m.get("熟悉"))
+              .append(" / 了解 ").append(m.get("了解")).append("。\n");
+        }
+        Object ma = stats.get("mastery");
+        if (ma instanceof Map) {
+            Map<?, ?> m = (Map<?, ?>) ma;
+            sb.append("掌握度：未掌握 ").append(m.get("未掌握")).append(" / 巩固中 ").append(m.get("巩固中"))
+              .append(" / 已掌握 ").append(m.get("已掌握")).append("。\n");
+        }
+        Object by = stats.get("bySubject");
+        if (by instanceof Map) {
+            Map<?, ?> m = (Map<?, ?>) by;
+            sb.append("科目分布：");
+            m.entrySet().stream()
+              .sorted((a, b) -> Integer.compare((Integer) b.getValue(), (Integer) a.getValue()))
+              .limit(5)
+              .forEach(e -> sb.append(e.getKey()).append(" ").append(e.getValue()).append(" 条，"));
+            sb.append("\n");
+        }
+        String systemPrompt = "你是考研学习规划师。基于给定的学习统计数据，给出简短、具体、可执行的学习建议。"
+                + "要求：1) 不超过 5 条，每条一句话；2) 只依据给出的数据说话，不要编造数字；"
+                + "3) 用中文，语气务实，不要口号和鼓励式空话；4) 用「·」开头列点，不要标题和开场白。";
+        String result = aiClient.chat(systemPrompt, sb.toString());
+        return stripCodeFence(result);
+    }
+
+    private String stripCodeFence(String s) {
+        if (s == null) return "";
+        String t = s.trim();
+        if (t.startsWith("```")) {
+            int nl = t.indexOf('\n');
+            if (nl > 0) t = t.substring(nl + 1);
+            if (t.endsWith("```")) t = t.substring(0, t.length() - 3);
+        }
+        return t.trim();
+    }
+
     private String str(Object o) { return o == null ? "" : String.valueOf(o); }
 
     private <T> List<T> convertList(Object raw, Class<T> type) {

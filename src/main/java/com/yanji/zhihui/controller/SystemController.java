@@ -41,4 +41,10 @@ public class SystemController {
     public Result<?> restore(@RequestBody Map<String, Object> payload) {
         return Result.ok("备份已恢复", service.restoreBackup(payload));
     }
+
+    /** 学情诊断：基于统计数据单次调用大模型生成建议 */
+    @PostMapping("/diagnosis")
+    public Result<?> diagnosis(@RequestBody Map<String, Object> stats) {
+        return Result.ok("诊断完成", service.studyDiagnosis(stats));
+    }
 }

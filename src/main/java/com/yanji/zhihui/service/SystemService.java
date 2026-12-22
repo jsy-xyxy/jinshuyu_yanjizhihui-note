@@ -17,4 +17,7 @@ public interface SystemService {
 
     /** 从备份文件恢复全量数据，返回恢复统计 */
     Map<String, Object> restoreBackup(Map<String, Object> payload);
+
+    /** 学情诊断：基于真实统计数据单次调用大模型，生成可执行建议 */
+    String studyDiagnosis(Map<String, Object> stats);
 }

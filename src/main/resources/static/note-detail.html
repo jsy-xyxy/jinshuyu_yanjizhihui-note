@@ -436,7 +436,48 @@
       finally { UI.loading(false); }
     };
 
-    /* ---------- AI 自测题（答案默认遮挡，Blur 核对） ---------- */
+    /* ---------- AI 自测题：结构化解析 + 交互判分 + 错题回流 ---------- */
+    function parseQuiz(text) {
+      // 按【第N题·题型】切块
+      const blocks = [];
+      const re = /【第\s*\d+\s*题[·．.]?\s*(选择题|简答题)】/g;
+      let m, idxs = [];
+      while ((m = re.exec(text)) !== null) idxs.push({ start: m.index, end: re.lastIndex, type: m[1] });
+      idxs.forEach((it, i) => {
+        const body = text.slice(it.end, i + 1 < idxs.length ? idxs[i + 1].start : text.length).trim();
+        const ansM = body.match(/答案[:：]\s*([\s\S]*?)(?:\n\s*解析[:：]|$)/);
+        const expM = body.match(/解析[:：]\s*([\s\S]*)$/);
+        const answer = ansM ? ansM[1].trim() : '';
+        let q = body.slice(0, ansM ? ansM.index : body.length).trim();
+        let options = [];
+        if (it.type === '选择题') {
+          optLoop:
+          for (const line of q.split('\n')) {
+            const om = line.match(/^\s*([A-D])[.．、:：]\s*(.+)$/);
+            if (om) options.push({ key: om[1], text: om[2].trim() });
+          }
+          q = q.split('\n').filter(l => !/^\s*[A-D][.．、:：]/.test(l)).join('\n').trim();
+        }
+        blocks.push({ type: it.type, q, options, answer, exp: expM ? expM[1].trim() : '' });
+      });
+      return blocks;
+    }
+
+    /** 判分回流：答错打回未掌握并缩短间隔，答对按已掌握拉长间隔 */
+    async function quizFeedback(correct) {
+      UI.loading(true, '正在更新复习排期…');
+      try {
+        await Api.noteMarkReviewed(noteId, correct ? '已掌握' : '未掌握');
+        UI.toast(correct ? '答对了，已按「已掌握」拉长复习间隔' : '答错了，已打回「未掌握」并加入薄弱清单，将尽快重现');
+        const n = await Api.noteDetail(noteId);
+        if (n.masteryStatus) {
+          const tag = document.getElementById('masteryBadge');
+          if (tag) tag.textContent = '掌握度：' + n.masteryStatus;
+        }
+      } catch (e) { UI.toast(e.message, 'error'); }
+      finally { UI.loading(false); }
+    }
+
     function renderQuiz(n) {
       const box = document.getElementById('quizBody');
       const toggle = document.getElementById('quizToggle');
@@ -445,24 +486,65 @@
         toggle.style.display = 'none';
         return;
       }
-      // 「答案：」「解析：」开头的行做遮挡，先背再核对
-      const lines = n.aiQuiz.split('\n').map(raw => {
-        const esc = escapeHtml(raw);
-        if (/^\s*(答案|解析|【?答案)/.test(raw)) return '<div class="quiz-ans">' + esc + '</div>';
-        return '<div>' + esc + '</div>';
-      }).join('');
-      box.innerHTML = '<div class="quiz-inner quiz-hidden pre-line">' + lines + '</div>';
+      const quiz = parseQuiz(n.aiQuiz);
+      if (!quiz.length) {
+        box.innerHTML = '<div class="quiz-inner pre-line">' + escapeHtml(n.aiQuiz) + '</div>';
+        toggle.style.display = 'none';
+        return;
+      }
+      let html = '';
+      quiz.forEach((item, i) => {
+        html += '<div class="quiz-q" data-q="' + i + '">';
+        html += '<div class="quiz-q-title">第 ' + (i + 1) + ' 题 · ' + item.type + '</div>';
+        html += '<div class="quiz-q-text">' + escapeHtml(item.q) + '</div>';
+        if (item.type === '选择题' && item.options.length) {
+          html += '<div class="quiz-options">' + item.options.map(o =>
+            '<button type="button" class="quiz-opt" data-q="' + i + '" data-key="' + o.key + '">' +
+            '<b>' + o.key + '</b> ' + escapeHtml(o.text) + '</button>').join('') + '</div>';
+        } else {
+          html += '<div class="quiz-self"><button type="button" class="btn btn-secondary btn-sm" data-self="yes" data-q="' + i + '">我答对了</button>' +
+                  '<button type="button" class="btn btn-secondary btn-sm" data-self="no" data-q="' + i + '">没答上来</button></div>';
+        }
+        html += '<div class="quiz-ans" id="quizAns' + i + '" style="display:none">' +
+                '<div>答案：' + escapeHtml(item.answer) + '</div>' +
+                (item.exp ? '<div>解析：' + escapeHtml(item.exp) + '</div>' : '') + '</div>';
+        html += '</div>';
+      });
+      box.innerHTML = html;
       toggle.style.display = '';
       toggle.textContent = '显示答案';
-      box.classList.add('pre-line');
+      // 选项判分
+      box.querySelectorAll('.quiz-opt').forEach(btn => {
+        btn.onclick = () => {
+          const i = +btn.getAttribute('data-q');
+          const key = btn.getAttribute('data-key');
+          const item = quiz[i];
+          const correct = item.answer.toUpperCase().indexOf(key) === 0;
+          box.querySelectorAll('.quiz-opt[data-q="' + i + '"]').forEach(b => b.classList.add('disabled'));
+          btn.classList.add(correct ? 'right' : 'wrong');
+          document.getElementById('quizAns' + i).style.display = '';
+          quizFeedback(correct);
+        };
+      });
+      // 简答题自评
+      box.querySelectorAll('[data-self]').forEach(btn => {
+        btn.onclick = () => {
+          const i = +btn.getAttribute('data-q');
+          const correct = btn.getAttribute('data-self') === 'yes';
+          btn.parentElement.querySelectorAll('button').forEach(b => b.classList.add('disabled'));
+          document.getElementById('quizAns' + i).style.display = '';
+          quizFeedback(correct);
+        };
+      });
+      // 显示/遮挡答案
+      toggle.onclick = () => {
+        const ans = box.querySelectorAll('.quiz-ans');
+        if (!ans.length) return;
+        const willShow = ans[0].style.display === 'none';
+        ans.forEach(a => a.style.display = willShow ? '' : 'none');
+        toggle.textContent = willShow ? '遮挡答案' : '显示答案';
+      };
     }
-    document.getElementById('quizToggle').onclick = () => {
-      const inner = document.querySelector('#quizBody .quiz-inner');
-      const toggle = document.getElementById('quizToggle');
-      if (!inner) return;
-      const hidden = inner.classList.toggle('quiz-hidden');
-      toggle.textContent = hidden ? '显示答案' : '遮挡答案';
-    };
     document.getElementById('btnQuiz').onclick = async () => {
       UI.loading(true, 'AI 正在出题…');
       try {

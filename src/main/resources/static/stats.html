@@ -18,6 +18,40 @@
       <button class="btn btn-secondary" id="exportReportBtn">导出学习周报</button>
     </div>
 
+    <!-- AI 学情诊断：把统计数字变成可执行建议 -->
+    <div class="card" id="diagnosisCard">
+      <div class="card-h">
+        <span class="t">学情诊断</span>
+        <span class="card-h-actions">
+          <button class="btn-link" id="diagnosisBtn">生成建议</button>
+        </span>
+      </div>
+      <div class="card-b">
+        <div id="diagnosisBody" class="text-faint" style="font-size:13px;line-height:1.8">基于当前统计数据，让 AI 给出简短、可执行的复习建议（单次生成，不批量调用）</div>
+      </div>
+    </div>
+
+    <!-- 目标与掌握度雷达 -->
+    <div class="card" id="goalCard">
+      <div class="card-h"><span class="t">备考目标与掌握度</span><span class="s">目标日期仅存本机浏览器</span></div>
+      <div class="card-b goal-grid">
+        <div class="goal-left">
+          <div class="setting-row" style="border:0;padding:6px 0">
+            <div><div class="setting-title">考试倒计时</div><div class="setting-desc" id="goalHint">设置目标日期后显示剩余天数</div></div>
+          </div>
+          <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+            <input type="date" id="examDate" style="width:160px">
+            <button class="btn btn-secondary btn-sm" id="saveGoal">保存</button>
+          </div>
+          <div class="countdown-num" id="countdown">—</div>
+        </div>
+        <div class="goal-right">
+          <div class="chart-mini">掌握度雷达（五维）</div>
+          <div id="radarChart"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- 总览统计条 -->
     <div class="card stat-strip" id="ovCards"></div>
 
@@ -53,6 +87,70 @@
   <script src="/js/api.js"></script>
   <script>
     let latestStats = null;
+
+    /* ---------- 目标倒计时 + 掌握度雷达图 ---------- */
+    function renderCountdown() {
+      const date = Prefs.get('examDate');
+      const input = document.getElementById('examDate');
+      const box = document.getElementById('countdown');
+      const hint = document.getElementById('goalHint');
+      if (date) input.value = date;
+      if (!date) { box.textContent = '—'; hint.textContent = '设置目标日期后显示剩余天数'; return; }
+      const days = Math.ceil((new Date(date + 'T00:00:00') - new Date()) / 86400000);
+      if (days > 0) {
+        box.innerHTML = days + '<span class="unit">天</span>';
+        hint.textContent = '距离目标日期 ' + date;
+      } else if (days === 0) {
+        box.textContent = '今天'; hint.textContent = '目标日期就是今天，加油';
+      } else {
+        box.textContent = '已过 ' + Math.abs(days) + ' 天'; hint.textContent = '目标日期 ' + date + ' 已过';
+      }
+    }
+    document.getElementById('saveGoal').onclick = () => {
+      const v = document.getElementById('examDate').value;
+      if (!v) { UI.toast('请先选择考试日期', 'error'); return; }
+      Prefs.set({ examDate: v });
+      renderCountdown();
+      UI.toast('目标日期已保存');
+    };
+
+    function radarChart(el, d) {
+      const m = d.mastery || {}, lv = d.level || {};
+      // 五维：必背掌握率、熟悉掌握率、整体掌握率、复习活跃度、解析完成率
+      const mustTotal = (lv['必背'] || 0), mustDone = Math.max(0, mustTotal - (m['未掌握'] || 0));
+      const dims = [
+        { label: '必背掌握', v: mustTotal ? Math.round(mustDone / mustTotal * 100) : 0 },
+        { label: '熟悉掌握', v: (lv['熟悉'] || 0) ? Math.round(((m['已掌握']||0)+(m['巩固中']||0)) / Math.max(1,d.total) * 100) : 0 },
+        { label: '整体掌握', v: d.total ? Math.round((m['已掌握'] || 0) / d.total * 100) : 0 },
+        { label: '复习活跃', v: d.total ? Math.min(100, Math.round((d.totalReviews || 0) / d.total * 40)) : 0 },
+        { label: '解析完成', v: d.total ? Math.round((d.parsed || 0) / d.total * 100) : 0 }
+      ];
+      const W = 420, H = 260, cx = 210, cy = 125, R = 92, n = dims.length;
+      const pt = (i, r) => {
+        const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+        return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+      };
+      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+      [0.25, 0.5, 0.75, 1].forEach(f => {
+        const pts = dims.map((_, i) => pt(i, R * f).map(x => x.toFixed(1)).join(',')).join(' ');
+        svg += '<polygon points="' + pts + '" fill="none" stroke="' + C.axis + '" stroke-width="1"/>';
+      });
+      dims.forEach((_, i) => {
+        const [x, y] = pt(i, R);
+        svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + C.axis + '" stroke-width="1"/>';
+      });
+      const dataPts = dims.map((dim, i) => pt(i, R * Math.max(3, dim.v) / 100).map(x => x.toFixed(1)).join(',')).join(' ');
+      svg += '<polygon points="' + dataPts + '" fill="rgba(44,82,130,.18)" stroke="' + C.main + '" stroke-width="2"/>';
+      dims.forEach((dim, i) => {
+        const [x, y] = pt(i, R * Math.max(3, dim.v) / 100);
+        svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="' + C.main + '"/>';
+        const [lx, ly] = pt(i, R + 22);
+        svg += '<text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="middle" font-size="11" fill="' + C.text + '">' + dim.label + '</text>';
+        svg += '<text x="' + lx.toFixed(1) + '" y="' + (ly + 17).toFixed(1) + '" text-anchor="middle" font-size="10" fill="' + C.main + '">' + dim.v + '%</text>';
+      });
+      svg += '</svg>';
+      el.innerHTML = svg;
+    }
 
     /* ---------- 学习周报：把统计结果整理成可打印/可分享的独立视图 ---------- */
     function buildWeeklyReport(d) {
@@ -184,6 +282,8 @@
         const d = await Api.statsOverview();
         latestStats = d;
         renderCards(d);
+        renderCountdown();
+        radarChart(document.getElementById('radarChart'), d);
         // 科目分布：按笔记数降序
         const subj = Object.entries(d.bySubject || {}).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
         const subjTotal = subj.reduce((s, x) => s + x.value, 0);
@@ -214,6 +314,23 @@
     document.getElementById('exportReportBtn').onclick = () => {
       if (!latestStats) { UI.toast('统计数据尚未加载完成', 'error'); return; }
       buildWeeklyReport(latestStats);
+    };
+
+    document.getElementById('diagnosisBtn').onclick = async () => {
+      if (!latestStats) { UI.toast('统计数据尚未加载完成', 'error'); return; }
+      const btn = document.getElementById('diagnosisBtn');
+      const body = document.getElementById('diagnosisBody');
+      btn.disabled = true; body.textContent = '正在分析当前学习数据…';
+      try {
+        const advice = await Api.systemDiagnosis(latestStats);
+        body.classList.remove('text-faint');
+        body.style.color = 'var(--foreground)';
+        body.innerHTML = advice.split('\n').filter(l => l.trim()).map(l =>
+          '<div style="padding:3px 0">' + escapeHtml(l) + '</div>').join('');
+      } catch (e) {
+        body.textContent = '生成失败：' + e.message;
+        body.style.color = 'var(--status-danger)';
+      } finally { btn.disabled = false; }
     };
   </script>
 </body>
