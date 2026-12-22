@@ -115,7 +115,62 @@ const Api = {
 
   relationList(noteId) { return this.get('/api/business/relation/list?noteId=' + noteId); },
   relationBind(a, b)   { return this.post('/api/business/relation/bind?noteIdA=' + a + '&noteIdB=' + b); },
-  relationUnbind(a, b) { return this.post('/api/business/relation/unbind?noteIdA=' + a + '&noteIdB=' + b); }
+  relationUnbind(a, b) { return this.post('/api/business/relation/unbind?noteIdA=' + a + '&noteIdB=' + b); },
+
+  /* 系统：配置状态 / 连通性 / 备份恢复 */
+  systemConfig()    { return this.get('/api/business/system/config'); },
+  systemAiTest()    { return this.post('/api/business/system/ai-test'); },
+  systemBackup()    { return this.get('/api/business/system/backup'); },
+  systemRestore(p)  { return this.post('/api/business/system/restore', p); }
+};
+
+/* ============================================================
+   本地偏好设置（不写数据库，仅浏览器本地保存）
+   - 每日目标 / 复习提醒开关：属于个人使用习惯，不入业务表
+   ============================================================ */
+const Prefs = {
+  KEY: 'yanji_prefs',
+  all() {
+    try { return Object.assign({ dailyGoal: 5, remindEnabled: false, remindLastDay: '' },
+      JSON.parse(localStorage.getItem(this.KEY) || '{}')); }
+    catch (e) { return { dailyGoal: 5, remindEnabled: false, remindLastDay: '' }; }
+  },
+  set(patch) {
+    const cur = this.all();
+    Object.assign(cur, patch);
+    localStorage.setItem(this.KEY, JSON.stringify(cur));
+    return cur;
+  },
+  get(k) { return this.all()[k]; }
+};
+
+/* ============================================================
+   到期复习桌面提醒
+   - 需用户授权；未授权或浏览器不支持时静默降级，不影响任何功能
+   - 每天最多提醒一次，避免打扰
+   ============================================================ */
+const Reminder = {
+  async requestPermission() {
+    if (!('Notification' in window)) return { ok: false, msg: '当前浏览器不支持桌面通知' };
+    if (Notification.permission === 'granted') return { ok: true, msg: '通知权限已开启' };
+    if (Notification.permission === 'denied') return { ok: false, msg: '通知被浏览器拦截，请在地址栏站点设置里允许' };
+    const p = await Notification.requestPermission();
+    return p === 'granted' ? { ok: true, msg: '通知权限已开启' } : { ok: false, msg: '未获得通知权限' };
+  },
+  async check() {
+    if (!Prefs.get('remindEnabled')) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (Prefs.get('remindLastDay') === today) return;
+    try {
+      const due = await Api.dueNotes();
+      if (!due || !due.length) return;
+      new Notification('研记智汇 · 今日待复习', {
+        body: '有 ' + due.length + ' 条笔记到期，点开工作台开始背诵。'
+      });
+      Prefs.set({ remindLastDay: today });
+    } catch (e) { /* 提醒失败不影响主流程 */ }
+  }
 };
 
 /* ============================================================
@@ -207,6 +262,8 @@ const UI = {
         '<a href="/stats.html" data-k="stats">学习统计</a>' +
         '<a href="/subject-tag.html" data-k="subject-tag">科目与标签</a>' +
         '<a href="/trash.html" data-k="trash">回收站</a>' +
+        '<a href="/backup.html" data-k="backup">备份恢复</a>' +
+        '<a href="/settings.html" data-k="settings">系统设置</a>' +
       '</nav>' +
       '<div class="user"><span>' + escapeHtml(name) + '</span>' +
       '<button id="logoutBtn">退出登录</button></div>';

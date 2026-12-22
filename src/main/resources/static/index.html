@@ -108,7 +108,8 @@
           box.innerHTML = '<div class="review-empty">今日没有到期的复习任务，继续保持</div>';
           return;
         }
-        cnt.textContent = list.length + ' 条';
+        const goal = Prefs.get('dailyGoal') || 5;
+        cnt.textContent = list.length + ' 条 · 目标 ' + goal + ' 条';
         box.innerHTML = list.map(n => {
           const level = n.aiReviewLevel || '未定级';
           const levelCls = level === '必背' ? 'lv-must' : (level === '熟悉' ? 'lv-fam' : 'lv-know');
@@ -424,6 +425,8 @@
     (async () => {
       await initFilters();
       await Promise.all([loadDueNotes(), loadNotes()]);
+      // 已在系统设置里开启提醒时，每天首次进工作台触发一次桌面通知
+      Reminder.check();
     })();
   </script>
 </body>

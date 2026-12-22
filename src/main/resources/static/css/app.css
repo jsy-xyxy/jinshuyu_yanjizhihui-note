@@ -594,3 +594,29 @@ body.immersive .recite-actions-tip { font-size: 13px; }
 .del-note-item input { margin-top: 3px; cursor: pointer; }
 .dsm-allrow { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-sub); margin-bottom: 4px; }
 .dsm-allrow input { width: 14px; height: 14px; margin: 0; cursor: pointer; }
+
+/* 系统设置：键值网格与开关 */
+.kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 24px; }
+.kv { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+.kv .k { color: var(--text-sub); min-width: 72px; }
+.kv .v { color: var(--foreground); word-break: break-all; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.setting-row:last-child { border-bottom: 0; }
+.setting-title { font-size: 14px; font-weight: 500; }
+.setting-desc { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
+.switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; inset: 0; background: #c4ccd6; border-radius: 22px; cursor: pointer; transition: background .2s; }
+.slider::before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform .2s; }
+.switch input:checked + .slider { background: var(--primary); }
+.switch input:checked + .slider::before { transform: translateX(18px); }
+.about-line { text-align: center; color: var(--text-sub); font-size: 12px; margin: 26px 0 8px; }
+
+/* 备份与恢复 */
+.backup-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 16px; }
+.file-input { width: 100%; font-size: 13px; padding: 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--card); }
+.restore-preview { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--success); border-radius: 5px; background: var(--bg-soft); font-size: 12px; line-height: 1.7; }
+.restore-title { font-weight: 500; margin-bottom: 4px; }
+.restore-line { color: var(--text-sub); }
+.plain-list { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; color: var(--text-sub); }
+@media (max-width: 860px) { .backup-grid, .kv-grid { grid-template-columns: 1fr; } }

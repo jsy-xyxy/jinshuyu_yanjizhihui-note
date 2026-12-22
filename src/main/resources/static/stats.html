@@ -15,6 +15,7 @@
         <h1>学习统计</h1>
         <div class="sub">汇总笔记积累与复习进度，帮助安排后续学习</div>
       </div>
+      <button class="btn btn-secondary" id="exportReportBtn">导出学习周报</button>
     </div>
 
     <!-- 总览统计条 -->
@@ -51,6 +52,66 @@
 
   <script src="/js/api.js"></script>
   <script>
+    let latestStats = null;
+
+    /* ---------- 学习周报：把统计结果整理成可打印/可分享的独立视图 ---------- */
+    function buildWeeklyReport(d) {
+      const now = new Date();
+      const end = new Date(now.getTime());
+      const start = new Date(now.getTime() - 6 * 86400000);
+      const fmt = x => x.getFullYear() + '-' + String(x.getMonth()+1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0');
+      const trend = (d.createdTrend || []).filter(x => x.date >= fmt(start) && x.date <= fmt(end));
+      const weekCreated = trend.reduce((s, x) => s + x.count, 0);
+      const dueTrend = (d.dueTrend || []).filter(x => x.date >= fmt(now) && x.date <= fmt(new Date(now.getTime() + 6*86400000)));
+      const weekDue = dueTrend.reduce((s, x) => s + x.count, 0);
+      const m = d.mastery || {}, lv = d.level || {};
+      const subj = Object.entries(d.bySubject || {}).sort((a,b) => b[1]-a[1]);
+
+      let rows = '';
+      subj.forEach(([name, cnt]) => { rows += '<tr><td>' + escapeHtml(name) + '</td><td>' + cnt + '</td></tr>'; });
+      let bars = '';
+      trend.forEach(x => { bars += '<div class="wk-bar"><span>' + x.date.slice(5) + '</span><i style="height:' +
+        Math.max(2, x.count * 14) + 'px"></i><b>' + x.count + '</b></div>'; });
+
+      const w = window.open('', '_blank');
+      if (!w) { UI.toast('浏览器拦截了弹窗，请允许后重试', 'error'); return; }
+      w.document.write('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>学习周报</title>' +
+        '<style>' +
+        'body{font-family:"Microsoft YaHei",sans-serif;color:#1f2733;margin:40px;line-height:1.6}' +
+        'h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:26px 0 10px;border-bottom:1px solid #dfe4ea;padding-bottom:6px}' +
+        '.meta{color:#6b7785;font-size:12px;margin-bottom:24px}' +
+        '.cards{display:flex;gap:12px;flex-wrap:wrap}.card{flex:1;min-width:120px;border:1px solid #dfe4ea;border-radius:6px;padding:14px}' +
+        '.card .n{font-size:24px;font-weight:500}.card .l{font-size:12px;color:#6b7785;margin-top:4px}' +
+        'table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #e6eaf0;padding:7px 10px;text-align:left}' +
+        '.bars{display:flex;align-items:flex-end;gap:10px;height:110px;padding-top:10px}' +
+        '.wk-bar{display:flex;flex-direction:column;align-items:center;flex:1;font-size:11px;color:#6b7785}' +
+        '.wk-bar i{display:block;width:22px;background:#2C5282;border-radius:2px;margin:4px 0}' +
+        '.wk-bar b{font-weight:500;color:#1f2733}' +
+        '.foot{margin-top:32px;color:#9aa5b1;font-size:11px;border-top:1px solid #e6eaf0;padding-top:10px}' +
+        '@media print{body{margin:16mm}.no-print{display:none}}' +
+        '.no-print{margin-bottom:16px}button{padding:8px 16px;font-size:13px;cursor:pointer;border:1px solid #2C5282;background:#fff;color:#2C5282;border-radius:4px}' +
+        '</style></head><body>' +
+        '<div class="no-print"><button onclick="window.print()">打印 / 另存为 PDF</button></div>' +
+        '<h1>研记智汇 · 学习周报</h1>' +
+        '<div class="meta">' + fmt(start) + ' 至 ' + fmt(end) + '　|　生成时间：' + new Date().toLocaleString() + '</div>' +
+        '<div class="cards">' +
+        '<div class="card"><div class="n">' + weekCreated + '</div><div class="l">本周新增笔记</div></div>' +
+        '<div class="card"><div class="n">' + weekDue + '</div><div class="l">未来 7 天到期</div></div>' +
+        '<div class="card"><div class="n">' + d.total + '</div><div class="l">累计笔记</div></div>' +
+        '<div class="card"><div class="n">' + d.totalReviews + '</div><div class="l">累计复习次数</div></div>' +
+        '<div class="card"><div class="n">' + d.streakDays + '</div><div class="l">连续学习天数</div></div>' +
+        '</div>' +
+        '<h2>本周录入趋势</h2><div class="bars">' + bars + '</div>' +
+        '<h2>科目笔记分布</h2><table><tr><th>科目</th><th>笔记数</th></tr>' + rows + '</table>' +
+        '<h2>掌握度与优先级</h2><table>' +
+        '<tr><th>掌握度</th><td>未掌握 ' + (m['未掌握']||0) + ' · 巩固中 ' + (m['巩固中']||0) + ' · 已掌握 ' + (m['已掌握']||0) + '</td></tr>' +
+        '<tr><th>优先级</th><td>必背 ' + (lv['必背']||0) + ' · 熟悉 ' + (lv['熟悉']||0) + ' · 了解 ' + (lv['了解']||0) + '</td></tr>' +
+        '</table>' +
+        '<div class="foot">本报告由研记智汇根据系统真实数据自动生成 · 数据截至 ' + new Date().toLocaleString() + '</div>' +
+        '</body></html>');
+      w.document.close();
+    }
+
     const C = { main: '#2C5282', bar: '#dbe7f5', must: '#C0392B', fam: '#e6a23c', know: '#6b9ac4',
                 red: '#e46a6a', orange: '#f0a24f', green: '#57a773', axis: '#eef1f5', text: '#6b7785', faint: '#9aa5b1' };
 
@@ -121,6 +182,7 @@
       UI.loading(true, '统计计算中…');
       try {
         const d = await Api.statsOverview();
+        latestStats = d;
         renderCards(d);
         // 科目分布：按笔记数降序
         const subj = Object.entries(d.bySubject || {}).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
@@ -148,6 +210,11 @@
         UI.toast(e.message, 'error');
       } finally { UI.loading(false); }
     })();
+
+    document.getElementById('exportReportBtn').onclick = () => {
+      if (!latestStats) { UI.toast('统计数据尚未加载完成', 'error'); return; }
+      buildWeeklyReport(latestStats);
+    };
   </script>
 </body>
 </html>
