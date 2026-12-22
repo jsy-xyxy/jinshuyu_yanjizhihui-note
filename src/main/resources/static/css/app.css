@@ -816,3 +816,11 @@ body.immersive .recite-actions-tip { font-size: 13px; }
 .imp-empty { text-align: center; padding: 28px 12px; color: var(--text-faint); font-size: 13px; }
 .import-table table.data td:last-child, .import-table table.data th:last-child { white-space: nowrap; }
 .import-table table.data td:last-child .btn-link { padding: 0 2px; }
+
+/* ---------- 工作台：今日目标进度条（真实复习数据驱动） ---------- */
+.goal-line { margin: 12px 0 2px; }
+.goal-line-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--text-sub); }
+.goal-line-top b { color: var(--primary); font-size: 15px; font-weight: 700; margin: 0 2px; font-variant-numeric: tabular-nums; }
+.goal-done { color: var(--success); }
+.goal-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin-top: 6px; }
+.goal-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--primary); transition: width .3s ease; }

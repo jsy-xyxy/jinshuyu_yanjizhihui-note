@@ -33,6 +33,7 @@
           <span class="review-count" id="dueCount">—</span>
         </div>
       </div>
+      <div class="goal-line" id="goalLine"></div>
       <div id="dueList"></div>
     </div>
 
@@ -101,18 +102,37 @@
   <script>
     let subjects = [], tags = [];
 
+    /* 今日目标进度：已复习条数取真实 last_review_time=今天 的笔记数，目标来自系统设置 */
+    function renderGoalProgress(st, dueList) {
+      const el = document.getElementById('goalLine');
+      if (!el) return;
+      const goal = Number(Prefs.get('dailyGoal')) || 5;
+      const done = (st && typeof st.todayReviewed === 'number') ? st.todayReviewed : 0;
+      const dueN = (dueList || []).length;
+      const pct = Math.min(100, Math.round(done / goal * 100));
+      const right = dueN > 0
+        ? '<span class="text-faint">剩余 ' + dueN + ' 条到期</span>'
+        : '<span class="goal-done">今日到期已全部完成</span>';
+      el.innerHTML =
+        '<div class="goal-line-top"><span>今日已复习 <b>' + done + '</b> / 目标 ' + goal + ' 条</span>' + right + '</div>' +
+        '<div class="goal-bar"><i style="width:' + pct + '%"></i></div>';
+    }
+
     async function loadDueNotes() {
       const box = document.getElementById('dueList');
       const cnt = document.getElementById('dueCount');
       try {
         const list = await Api.dueNotes();
+        // 今日已复习进度：取真实复习记录统计（复习=改掌握度即计入），失败不影响待复习列表
+        let st = null;
+        try { st = await Api.statsOverview(); } catch (e2) { /* 统计失败不阻塞主流程 */ }
+        renderGoalProgress(st, list);
         if (!list || list.length === 0) {
           cnt.textContent = '0 条';
           box.innerHTML = '<div class="review-empty">今日没有到期的复习任务，继续保持</div>';
           return;
         }
-        const goal = Prefs.get('dailyGoal') || 5;
-        cnt.textContent = list.length + ' 条 · 目标 ' + goal + ' 条';
+        cnt.textContent = '共 ' + list.length + ' 条到期';
         box.innerHTML = list.map(n => {
           const level = n.aiReviewLevel || '未定级';
           const levelCls = level === '必背' ? 'lv-must' : (level === '熟悉' ? 'lv-fam' : 'lv-know');

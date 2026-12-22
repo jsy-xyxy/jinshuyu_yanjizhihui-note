@@ -533,10 +533,17 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         Map<String, Object> r = new HashMap<>();
         r.put("total", all.size());
 
-        int parsed = 0, starred = 0, reviews = 0, must = 0, fam = 0, know = 0;
+        int parsed = 0, starred = 0, reviews = 0, reviewed = 0, todayReviewed = 0, must = 0, fam = 0, know = 0;
         Map<String, Integer> mastery = new HashMap<>();
         mastery.put("未掌握", 0); mastery.put("巩固中", 0); mastery.put("已掌握", 0);
         Map<String, Integer> bySubject = new HashMap<>();
+        // 各优先级下的掌握情况：total 总数 / solid 已巩固（巩固中+已掌握）/ mastered 已掌握
+        Map<String, Map<String, Integer>> levelMastery = new HashMap<>();
+        for (String l : new String[]{"必背", "熟悉", "了解"}) {
+            Map<String, Integer> lm = new HashMap<>();
+            lm.put("total", 0); lm.put("solid", 0); lm.put("mastered", 0);
+            levelMastery.put(l, lm);
+        }
         java.text.SimpleDateFormat dayFmt = new java.text.SimpleDateFormat("yyyy-MM-dd");
         java.util.Calendar cal = java.util.Calendar.getInstance();
         String today = dayFmt.format(cal.getTime());
@@ -547,21 +554,34 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         for (KaoyanNote n : all) {
             if (n.getAiCorePoint() != null && !n.getAiCorePoint().trim().isEmpty()) parsed++;
             if (n.getStarred() != null && n.getStarred() == 1) starred++;
-            if (n.getReviewCount() != null) reviews += n.getReviewCount();
+            if (n.getReviewCount() != null && n.getReviewCount() > 0) { reviews += n.getReviewCount(); reviewed++; }
             String lv = n.getAiReviewLevel();
             if ("必背".equals(lv)) must++; else if ("熟悉".equals(lv)) fam++; else if ("了解".equals(lv)) know++;
-            mastery.merge(n.getMasteryStatus(), 1, Integer::sum);
+            String ms = n.getMasteryStatus();
+            mastery.merge(ms, 1, Integer::sum);
+            if (lv != null && levelMastery.containsKey(lv)) {
+                Map<String, Integer> lm = levelMastery.get(lv);
+                lm.merge("total", 1, Integer::sum);
+                if ("巩固中".equals(ms) || "已掌握".equals(ms)) lm.merge("solid", 1, Integer::sum);
+                if ("已掌握".equals(ms)) lm.merge("mastered", 1, Integer::sum);
+            }
             String sub = n.getSubjectName() != null ? n.getSubjectName() : "未分类";
             bySubject.merge(sub, 1, Integer::sum);
             String cd = dayFmt.format(n.getCreateTime());
             created.merge(cd, 1, Integer::sum);
             activeDays.add(cd);
+            // 复习也算学习活跃：用最后复习时间补记活跃日，并统计今日已复习条数
+            if (n.getLastReviewTime() != null) {
+                String rd = dayFmt.format(n.getLastReviewTime());
+                activeDays.add(rd);
+                if (rd.equals(today)) todayReviewed++;
+            }
             if (n.getNextReviewTime() != null) {
                 due.merge(dayFmt.format(n.getNextReviewTime()), 1, Integer::sum);
             }
         }
 
-        // 连续学习天数：从今天（或昨天，允许今天还没学）往前数连续有录入记录的天数
+        // 连续学习天数：从今天（或昨天，允许今天还没学）往前数连续有录入或复习记录的天数
         int streak = 0;
         cal = java.util.Calendar.getInstance();
         if (!activeDays.contains(today)) cal.add(java.util.Calendar.DAY_OF_YEAR, -1);
@@ -593,6 +613,9 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         r.put("parsed", parsed);
         r.put("starred", starred);
         r.put("totalReviews", reviews);
+        r.put("reviewed", reviewed);
+        r.put("todayReviewed", todayReviewed);
+        r.put("levelMastery", levelMastery);
         r.put("streakDays", streak);
         r.put("level", java.util.Map.of("必背", must, "熟悉", fam, "了解", know));
         r.put("mastery", mastery);
@@ -602,18 +625,16 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
         return r;
     }
 
-    /** 间隔核心公式：与 calcNextReview、previewReviewPlan 共用，保证排期与预测曲线一致 */    private static double intervalDays(int baseDays, String mastery, int repetitions) {
-        double growth;
-        int reps = repetitions;
+    /** 间隔核心公式：与 calcNextReview、previewReviewPlan 共用，保证排期与预测曲线一致 */
+    private static double intervalDays(int baseDays, String mastery, int repetitions) {
         if (mastery != null && mastery.contains("未")) {
-            growth = 0.6;
-            reps = 0;        // 没记住：清零累积，重新加密
-        } else if (mastery != null && mastery.contains("已掌握")) {
-            growth = 2.2;    // 记得牢：间隔快速拉长
-        } else {
-            growth = 1.6;    // 巩固中：温和增长
+            // 从未复习（如新录入/导入）：按基础间隔 1/3/7 天
+            // 复习后仍没记住：在基础间隔上缩短为 0.6 倍，重新加密，且不再放大
+            double days = repetitions <= 0 ? baseDays : baseDays * 0.6;
+            return Math.max(0.5, Math.min(60, days));
         }
-        double days = baseDays * Math.pow(growth, reps);
+        double growth = (mastery != null && mastery.contains("已掌握")) ? 2.2 : 1.6; // 已掌握快速拉长 / 巩固中温和增长
+        double days = baseDays * Math.pow(growth, repetitions);
         return Math.max(0.5, Math.min(60, days)); // 最短半天、最长 60 天
     }
 }

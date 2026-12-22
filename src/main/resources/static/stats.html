@@ -115,14 +115,17 @@
     };
 
     function radarChart(el, d) {
-      const m = d.mastery || {}, lv = d.level || {};
-      // 五维：必背掌握率、熟悉掌握率、整体掌握率、复习活跃度、解析完成率
-      const mustTotal = (lv['必背'] || 0), mustDone = Math.max(0, mustTotal - (m['未掌握'] || 0));
+      const m = d.mastery || {}, lm = d.levelMastery || {};
+      // 五维：必背/熟悉各自按该优先级内已巩固(巩固中+已掌握)占比、整体已掌握占比、复习覆盖率、解析完成率
+      const solidRate = code => {
+        const o = lm[code];
+        return o && o.total ? Math.round((o.solid || 0) / o.total * 100) : 0;
+      };
       const dims = [
-        { label: '必背掌握', v: mustTotal ? Math.round(mustDone / mustTotal * 100) : 0 },
-        { label: '熟悉掌握', v: (lv['熟悉'] || 0) ? Math.round(((m['已掌握']||0)+(m['巩固中']||0)) / Math.max(1,d.total) * 100) : 0 },
+        { label: '必背掌握', v: solidRate('必背') },
+        { label: '熟悉掌握', v: solidRate('熟悉') },
         { label: '整体掌握', v: d.total ? Math.round((m['已掌握'] || 0) / d.total * 100) : 0 },
-        { label: '复习活跃', v: d.total ? Math.min(100, Math.round((d.totalReviews || 0) / d.total * 40)) : 0 },
+        { label: '复习覆盖', v: d.total ? Math.round((d.reviewed || 0) / d.total * 100) : 0 },
         { label: '解析完成', v: d.total ? Math.round((d.parsed || 0) / d.total * 100) : 0 }
       ];
       const W = 420, H = 260, cx = 210, cy = 125, R = 92, n = dims.length;
@@ -219,7 +222,7 @@
         { v: d.total, unit: '条', label: '累计笔记', sub: '其中已解析 ' + d.parsed + ' 条' },
         { v: d.starred, unit: '条', label: '星标重点', sub: '可在工作台只看星标' },
         { v: d.totalReviews, unit: '次', label: '累计复习', sub: '全部笔记合计' },
-        { v: d.streakDays, unit: '天', label: '连续学习', sub: '连续有笔记录入' }
+        { v: d.streakDays, unit: '天', label: '连续学习', sub: '连续有录入或复习' }
       ];
       document.getElementById('ovCards').innerHTML = cells.map(c =>
         '<div class="cell"><div class="l">' + c.label + '</div>' +
