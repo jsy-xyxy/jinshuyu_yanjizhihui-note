@@ -255,27 +255,33 @@ const UI = {
   /** 渲染顶部导航。active: note | subject | tag */
   renderTopbar(active, realName) {
     const name = realName || sessionStorage.getItem('realName') || '管理员';
-    const bar = document.createElement('div');
-    bar.className = 'topbar';
-    bar.innerHTML =
+    const icon = d => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+    const items = [
+      ['/index.html', 'note', '笔记工作台', '<path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/>'],
+      ['/recite.html', 'recite', '背诵模式', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M8 9h8M8 13h6"/>'],
+      ['/stats.html', 'stats', '学习统计', '<path d="M4 20V10M10 20V4M16 20v-7M3 20h18"/>'],
+      ['/subject-tag.html', 'subject-tag', '科目与标签', '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="8" cy="8" r="1.4"/>'],
+      ['/weak.html', 'weak', '薄弱错题', '<path d="M12 3l9 16H3z"/><path d="M12 9v5M12 17h.01"/>'],
+      ['/trash.html', 'trash', '回收站', '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'],
+      ['/backup.html', 'backup', '备份恢复', '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>'],
+      ['/settings.html', 'settings', '系统设置', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>']
+    ];
+    const side = document.createElement('aside');
+    side.className = 'sidebar';
+    side.innerHTML =
       '<div class="brand">研记智汇<small>考研考点智能摘抄整理系统</small></div>' +
-      '<nav>' +
-        '<a href="/index.html" data-k="note">笔记工作台</a>' +
-        '<a href="/stats.html" data-k="stats">学习统计</a>' +
-        '<a href="/subject-tag.html" data-k="subject-tag">科目与标签</a>' +
-        '<a href="/weak.html" data-k="weak">薄弱错题</a>' +
-        '<a href="/trash.html" data-k="trash">回收站</a>' +
-        '<a href="/backup.html" data-k="backup">备份恢复</a>' +
-        '<a href="/settings.html" data-k="settings">系统设置</a>' +
-      '</nav>' +
+      '<nav>' + items.map(it =>
+        '<a href="' + it[0] + '" data-k="' + it[1] + '">' + icon(it[3]) + it[2] + '</a>'
+      ).join('') + '</nav>' +
       '<div class="user"><span>' + escapeHtml(name) + '</span>' +
       '<button id="logoutBtn">退出登录</button></div>';
-    document.body.insertBefore(bar, document.body.firstChild);
+    document.body.classList.add('has-sidebar');
+    document.body.insertBefore(side, document.body.firstChild);
     if (active) {
-      const a = bar.querySelector('a[data-k="' + active + '"]');
+      const a = side.querySelector('a[data-k="' + active + '"]');
       if (a) a.classList.add('active');
     }
-    bar.querySelector('#logoutBtn').onclick = async () => {
+    side.querySelector('#logoutBtn').onclick = async () => {
       try { await Api.logout(); } catch (e) { /* 退出即使失败也清空本地状态 */ }
       sessionStorage.clear();
       location.href = '/login.html';

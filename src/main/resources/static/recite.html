@@ -158,6 +158,12 @@
           list = buildQueueFromList(await Api.dueNotes());
           desc = '今日待复习（由 AI 优先级与间隔重复算法排期） · 共 ' + list.length + ' 张';
         }
+        // 支持 ?id=xxx 直达指定笔记：把它移到队列首位
+        const focusId = params.get('id');
+        if (focusId) {
+          const k = list.findIndex(x => String(x.id) === String(focusId));
+          if (k > 0) list.unshift(list.splice(k, 1)[0]);
+        }
         document.getElementById('queueDesc').textContent = desc;
         if (!list.length) {
           setState('<div class="card"><div class="empty"><div class="icon">≡</div><p>没有需要背诵的笔记</p>' +
