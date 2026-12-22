@@ -48,10 +48,16 @@
         <div class="tag-checks" id="tagChecks"></div>
       </div>
 
+      <!-- 新增时可选：外部资料已有现成考点，手动填写不调用 AI -->
+      <div class="form-row" id="manualToggleRow" style="margin-bottom:10px">
+        <button type="button" class="btn btn-secondary btn-sm" id="toggleAiBox">手动填写考点（可选，不调用 AI）</button>
+        <span class="text-faint" style="font-size:12px;margin-left:10px">资料里已有现成考点/题型时可直接填；留空则保存后在详情页用 AI 解析</span>
+      </div>
+
       <!-- 编辑现有笔记时显示：人工修改 AI 字段以修正幻觉 -->
       <div id="aiEditBox" class="hidden" style="border-top:1px solid var(--border);padding-top:18px;margin-top:6px">
-        <div style="font-size:14px;font-weight:500;margin-bottom:4px">修改智能解析结果</div>
-        <div class="text-faint" style="font-size:12px;margin-bottom:16px">以下内容由智能解析生成，可在此手动修正</div>
+        <div style="font-size:14px;font-weight:500;margin-bottom:4px" id="aiEditTitle">修改智能解析结果</div>
+        <div class="text-faint" style="font-size:12px;margin-bottom:16px" id="aiEditHint">以下内容由智能解析生成，可在此手动修正</div>
 
         <div class="form-row">
           <label for="aiCorePoint">核心考点</label>
@@ -179,6 +185,7 @@
           });
 
           // 展示并填充 AI 字段，允许人工修改
+          document.getElementById('manualToggleRow').classList.add('hidden');
           document.getElementById('aiEditBox').classList.remove('hidden');
           document.getElementById('aiCorePoint').value = note.aiCorePoint || '';
           document.getElementById('aiExamType').value = note.aiExamType || '';
@@ -188,6 +195,14 @@
         }
       } catch (e) { UI.toast(e.message, 'error'); }
     }
+
+    // 新增模式：展开手动填写考点的表单（编辑模式已默认展示，不显示该按钮）
+    document.getElementById('toggleAiBox').onclick = () => {
+      document.getElementById('aiEditTitle').textContent = '手动填写考点（不调用 AI）';
+      document.getElementById('aiEditHint').textContent = '按外部资料原样填写即可，随笔记一起保存；不填则留空，保存后可在详情页逐条用 AI 解析';
+      document.getElementById('aiEditBox').classList.remove('hidden');
+      document.getElementById('manualToggleRow').classList.add('hidden');
+    };
 
     document.getElementById('saveBtn').onclick = async () => {
       const originalText = document.getElementById('originalText').value.trim();
@@ -217,6 +232,15 @@
           await Api.noteUpdateAll(o);
           UI.toast('修改已保存');
         } else {
+          // 新增时若手动填写了考点字段，一并提交（未展开或留空则不传，保持按原文录入）
+          const manual = {
+            aiCorePoint: document.getElementById('aiCorePoint').value.trim(),
+            aiExamType: document.getElementById('aiExamType').value,
+            aiReviewLevel: document.getElementById('aiReviewLevel').value,
+            aiMistakeTip: document.getElementById('aiMistakeTip').value.trim(),
+            aiConfuseHint: document.getElementById('aiConfuseHint').value.trim()
+          };
+          Object.keys(manual).forEach(k => { if (manual[k]) o[k] = manual[k]; });
           await Api.noteAdd(o);
           UI.toast('笔记保存成功');
         }

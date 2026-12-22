@@ -3,6 +3,7 @@ package com.yanji.zhihui.service.impl;
 
 import com.yanji.zhihui.entity.KaoyanNote;
 import com.yanji.zhihui.mapper.KaoyanNoteMapper;
+import com.yanji.zhihui.mapper.KaoyanSubjectMapper;
 import com.yanji.zhihui.service.AiClient;
 import com.yanji.zhihui.service.KaoyanNoteService;
 import org.springframework.stereotype.Service;
@@ -10,8 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 考研笔记业务实现：基础 CRUD + 三个 AI 按钮。
@@ -21,10 +24,12 @@ import java.util.Map;
 public class KaoyanNoteServiceImpl implements KaoyanNoteService {
 
     private final KaoyanNoteMapper mapper;
+    private final KaoyanSubjectMapper subjectMapper;
     private final AiClient aiClient;
 
-    public KaoyanNoteServiceImpl(KaoyanNoteMapper mapper, AiClient aiClient) {
+    public KaoyanNoteServiceImpl(KaoyanNoteMapper mapper, KaoyanSubjectMapper subjectMapper, AiClient aiClient) {
         this.mapper = mapper;
+        this.subjectMapper = subjectMapper;
         this.aiClient = aiClient;
     }
 
@@ -59,7 +64,117 @@ public class KaoyanNoteServiceImpl implements KaoyanNoteService {
     @Override
     @Transactional
     public void add(KaoyanNote note) {
+        // 新录入笔记（含手动填写考点）默认按未掌握起排，按优先级/题型自动给出首次复习时间
+        if (note.getMasteryStatus() == null || note.getMasteryStatus().trim().isEmpty()) {
+            note.setMasteryStatus("未掌握");
+        }
+        if (note.getNextReviewTime() == null) {
+            note.setNextReviewTime(calcNextReview(note));
+        }
         mapper.insert(note);
+    }
+
+    /* ===== 外部知识点批量导入：只写库、不调 AI ===== */
+
+    @Override
+    @Transactional
+    public Map<String, Object> importNotes(List<KaoyanNote> notes, boolean skipDuplicate) {
+        Map<String, Object> result = new HashMap<>();
+        if (notes == null || notes.isEmpty()) {
+            throw new IllegalArgumentException("没有可导入的知识点");
+        }
+        if (notes.size() > 500) {
+            throw new IllegalArgumentException("单次最多导入 500 条，请分批导入");
+        }
+
+        // 已有科目 ID（校验导入数据的外键引用）
+        Set<Long> subjectIds = new HashSet<>();
+        for (com.yanji.zhihui.entity.KaoyanSubject s : subjectMapper.findAll()) {
+            subjectIds.add(s.getId());
+        }
+        // 库内已有原文集合（去重用，归一化空白后比较）
+        Set<String> existing = new HashSet<>();
+        if (skipDuplicate) {
+            List<KaoyanNote> all = mapper.findByCondition(new HashMap<>());
+            if (all != null) all.forEach(n -> existing.add(normalizeForDedupe(n.getOriginalText())));
+        }
+
+        List<Map<String, Object>> failed = new ArrayList<>();
+        int imported = 0, skipped = 0;
+        for (int i = 0; i < notes.size(); i++) {
+            KaoyanNote n = notes.get(i);
+            try {
+                if (n == null) throw new IllegalArgumentException("该条内容为空");
+                String text = n.getOriginalText() == null ? "" : n.getOriginalText().trim();
+                if (text.isEmpty()) throw new IllegalArgumentException("缺少摘抄原文");
+                if (text.length() > 20000) throw new IllegalArgumentException("摘抄原文超过 20000 字，请拆分后导入");
+                if (n.getSubjectId() == null || !subjectIds.contains(n.getSubjectId())) {
+                    throw new IllegalArgumentException("所属科目不存在或未指定");
+                }
+                String source = n.getSourceInfo() == null ? "" : n.getSourceInfo().trim();
+                if (source.length() > 255) throw new IllegalArgumentException("资料来源超过 255 字");
+                n.setSourceInfo(source.isEmpty() ? null : source);
+                n.setOriginalText(text);
+                n.setTagIds(n.getTagIds() == null ? "" : n.getTagIds().trim());
+
+                String key = normalizeForDedupe(text);
+                if (skipDuplicate && !existing.add(key)) {
+                    skipped++;
+                    continue;
+                }
+
+                // 外部提供的考点/题型/优先级/提醒：只保留合法值
+                n.setAiCorePoint(trimToNull(n.getAiCorePoint()));
+                n.setAiExamType(canonicalExamType(n.getAiExamType()));
+                n.setAiReviewLevel(canonicalReviewLevel(n.getAiReviewLevel()));
+                n.setAiMistakeTip(trimToNull(n.getAiMistakeTip()));
+                n.setAiConfuseHint(trimToNull(n.getAiConfuseHint()));
+
+                // 导入后的初始排期：未掌握起排，按优先级给首次复习时间（必背1天/熟悉3天/了解7天）
+                n.setMasteryStatus("未掌握");
+                n.setReviewCount(0);
+                n.setNextReviewTime(calcNextReview(n));
+                mapper.insert(n);
+                imported++;
+            } catch (Exception e) {
+                Map<String, Object> f = new HashMap<>();
+                f.put("index", i + 1);
+                f.put("msg", e.getMessage() == null ? "导入失败" : e.getMessage());
+                String snippet = n == null || n.getOriginalText() == null ? "" : n.getOriginalText().trim().replaceAll("\\s+", " ");
+                f.put("snippet", snippet.length() > 26 ? snippet.substring(0, 26) + "…" : snippet);
+                failed.add(f);
+            }
+        }
+        result.put("imported", imported);
+        result.put("skipped", skipped);
+        result.put("failed", failed);
+        return result;
+    }
+
+    private static String trimToNull(String v) {
+        if (v == null) return null;
+        String t = v.trim();
+        return t.isEmpty() ? null : t;
+    }
+
+    private static String normalizeForDedupe(String text) {
+        return text == null ? "" : text.replaceAll("\\s+", " ").trim();
+    }
+
+    /** 外部导入题型只接受三种标准值，其它一律忽略 */
+    private static String canonicalExamType(String value) {
+        String v = trimToNull(value);
+        if (v == null) return null;
+        String n = normalizeExamType(v);
+        return "选择题".equals(n) || "简答题".equals(n) || "论述题".equals(n) ? n : null;
+    }
+
+    /** 外部导入优先级只接受必背/熟悉/了解 */
+    private static String canonicalReviewLevel(String value) {
+        String v = trimToNull(value);
+        if (v == null) return null;
+        String n = normalizeReviewLevel(v);
+        return "必背".equals(n) || "熟悉".equals(n) || "了解".equals(n) ? n : null;
     }
 
     @Override

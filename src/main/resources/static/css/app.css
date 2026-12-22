@@ -750,3 +750,69 @@ body.immersive .recite-actions-tip { font-size: 13px; }
   .sidebar nav a .ic { display: none; }
   .sidebar .user { flex-direction: row; align-items: center; border-top: 0; padding-top: 0; margin: 0 0 0 auto; }
 }
+
+/* ---------- 通用行容器（此前页面直接使用 class="row" 却无定义，补齐） ---------- */
+.row { display: flex; align-items: center; gap: 12px; }
+.row.wrap { flex-wrap: wrap; }
+
+/* ---------- 外部知识点导入 ---------- */
+.import-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
+@media (max-width: 1020px) { .import-layout { grid-template-columns: 1fr; } }
+.import-pane { padding: 18px 20px; }
+.import-pane-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.import-pane-desc { font-size: 12px; color: var(--text-faint); line-height: 1.7; margin-bottom: 14px; }
+.import-modes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.import-mode {
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-sub);
+  border-radius: 16px; padding: 5px 14px; font-size: 13px; cursor: pointer; font-family: inherit;
+}
+.import-mode:hover { border-color: var(--primary); color: var(--primary); }
+.import-mode.on { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); font-weight: 600; }
+.import-textarea {
+  width: 100%; min-height: 220px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  padding: 12px 14px; font-size: 14px; line-height: 1.7; font-family: inherit; color: var(--text);
+  resize: vertical; background: var(--surface);
+}
+.import-textarea:focus { outline: none; border-color: var(--primary); }
+.import-textarea.drag { border-color: var(--primary); background: var(--primary-soft); }
+.import-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.import-toolbar .spacer { flex: 1; }
+.import-hint { font-size: 12px; color: var(--text-faint); line-height: 1.8; margin-top: 10px; }
+.import-hint code {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+  padding: 0 5px; font-family: Consolas, Menlo, monospace; font-size: 12px; color: var(--text);
+}
+.import-side .form-row { margin-bottom: 14px; }
+.import-side .tag-checks label { font-size: 13px; padding: 4px 10px; }
+.import-side-note { font-size: 12px; color: var(--text-faint); line-height: 1.75; border-top: 1px dashed var(--border); padding-top: 12px; }
+
+/* 预览与结果 */
+.imp-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.imp-stat { font-size: 13px; color: var(--text-sub); }
+.imp-stat b { font-size: 17px; font-weight: 700; margin-right: 2px; }
+.imp-stat.ok b { color: var(--success); }
+.imp-stat.warn b { color: var(--warn); }
+.imp-stat.err b { color: var(--danger); }
+.imp-bar .spacer { flex: 1; }
+.imp-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-sub); cursor: pointer; }
+.import-table table.data th, .import-table table.data td { padding: 9px 12px; font-size: 13px; vertical-align: top; }
+.import-table table.data td.idx { color: var(--text-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.imp-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.65; word-break: break-all; }
+.imp-meta { color: var(--text-sub); font-size: 12px; margin-top: 3px; }
+.imp-st { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.imp-st.ok { color: var(--success); }
+.imp-st.warn { color: var(--warn); }
+.imp-st.err { color: var(--danger); }
+.imp-msg { font-size: 12px; color: var(--text-faint); margin-top: 3px; line-height: 1.5; max-width: 210px; }
+.imp-progress { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin: 14px 0 0; display: none; }
+.imp-progress.show { display: block; }
+.imp-progress > i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .18s linear; }
+.imp-result { display: none; }
+.imp-result.show { display: block; }
+.imp-result-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.imp-fail { margin-top: 12px; border: 1px solid #ecd0d0; background: var(--danger-soft); border-radius: var(--radius); padding: 10px 14px; }
+.imp-fail .ft { font-size: 13px; color: var(--danger); font-weight: 600; margin-bottom: 6px; }
+.imp-fail ul { margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-sub); line-height: 1.9; }
+.imp-empty { text-align: center; padding: 28px 12px; color: var(--text-faint); font-size: 13px; }
+.import-table table.data td:last-child, .import-table table.data th:last-child { white-space: nowrap; }
+.import-table table.data td:last-child .btn-link { padding: 0 2px; }

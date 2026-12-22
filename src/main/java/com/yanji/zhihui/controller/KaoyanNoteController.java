@@ -60,6 +60,16 @@ public class KaoyanNoteController {
         return Result.ok("修改已保存", null);
     }
 
+    /** 外部知识点批量导入：字段由外部文件/手动填写提供，不调用 AI；返回导入/跳过/失败明细 */
+    @PostMapping("/import")
+    public Result<Map<String, Object>> importNotes(@RequestBody List<KaoyanNote> notes,
+                                                   @RequestParam(required = false, defaultValue = "true") boolean skipDuplicate) {
+        Map<String, Object> data = service.importNotes(notes, skipDuplicate);
+        int imported = (int) data.getOrDefault("imported", 0);
+        int skipped = (int) data.getOrDefault("skipped", 0);
+        return Result.ok("导入完成：成功 " + imported + " 条" + (skipped > 0 ? "，跳过重复 " + skipped + " 条" : ""), data);
+    }
+
     @PostMapping("/delete")
     public Result<?> delete(@RequestParam Long id) {
         service.delete(id);

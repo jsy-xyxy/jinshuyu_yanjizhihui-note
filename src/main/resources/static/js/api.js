@@ -69,6 +69,10 @@ const Api = {
   },
   noteDetail(id)   { return this.get('/api/business/note/detail?id=' + id); },
   noteAdd(o)       { return this.post('/api/business/note/add', o); },
+  /** 外部知识点批量导入：notes 为笔记数组，skipDuplicate 为是否跳过原文重复项 */
+  noteImport(notes, skipDuplicate) {
+    return this.post('/api/business/note/import?skipDuplicate=' + (skipDuplicate === false ? 'false' : 'true'), notes);
+  },
   noteUpdate(o)    { return this.post('/api/business/note/update', o); },
   noteUpdateAll(o) { return this.post('/api/business/note/updateAll', o); },
   noteDelete(id)   { return this.post('/api/business/note/delete?id=' + id); },
@@ -258,6 +262,7 @@ const UI = {
     const icon = d => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
     const items = [
       ['/index.html', 'note', '笔记工作台', '<path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/>'],
+      ['/import.html', 'import', '导入知识点', '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 18v2h16v-2"/>'],
       ['/recite.html', 'recite', '背诵模式', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M8 9h8M8 13h6"/>'],
       ['/stats.html', 'stats', '学习统计', '<path d="M4 20V10M10 20V4M16 20v-7M3 20h18"/>'],
       ['/subject-tag.html', 'subject-tag', '科目与标签', '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="8" cy="8" r="1.4"/>'],

@@ -74,4 +74,11 @@ public interface KaoyanNoteService {
 
     /** 学习统计总览：总览卡片 + 科目分布 + 掌握度分布 + 近14天录入 + 未来14天复习压力（内存聚合） */
     Map<String, Object> statsOverview();
+
+    /**
+     * 外部知识点批量导入（纯本地写库，不调用 AI）：
+     * 逐条校验并入库，可选按原文去重，导入后按优先级自动安排首次复习时间。
+     * 返回 {imported, skipped, failed:[{index, msg, snippet}]}
+     */
+    Map<String, Object> importNotes(List<KaoyanNote> notes, boolean skipDuplicate);
 }

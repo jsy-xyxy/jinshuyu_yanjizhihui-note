@@ -49,10 +49,29 @@
          WHERE FIND_IN_SET(t.id, n.tag_ids)) AS tag_names
     </sql>
 
+    <!-- 新增笔记：基础字段必写；外部导入或手动填写的考点/排期字段按需写入（为空不占用列） -->
     <insert id="insert" parameterType="com.yanji.zhihui.entity.KaoyanNote"
             useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO kaoyan_note(subject_id, tag_ids, original_text, source_info)
-        VALUES (#{subjectId}, #{tagIds}, #{originalText}, #{sourceInfo})
+        INSERT INTO kaoyan_note(subject_id, tag_ids, original_text, source_info
+            <if test="aiCorePoint != null">, ai_core_point</if>
+            <if test="aiExamType != null">, ai_exam_type</if>
+            <if test="aiReviewLevel != null">, ai_review_level</if>
+            <if test="aiMistakeTip != null">, ai_mistake_tip</if>
+            <if test="aiConfuseHint != null">, ai_confuse_hint</if>
+            <if test="masteryStatus != null">, mastery_status</if>
+            <if test="nextReviewTime != null">, next_review_time</if>
+            <if test="starred != null">, starred</if>
+        )
+        VALUES (#{subjectId}, #{tagIds}, #{originalText}, #{sourceInfo}
+            <if test="aiCorePoint != null">, #{aiCorePoint}</if>
+            <if test="aiExamType != null">, #{aiExamType}</if>
+            <if test="aiReviewLevel != null">, #{aiReviewLevel}</if>
+            <if test="aiMistakeTip != null">, #{aiMistakeTip}</if>
+            <if test="aiConfuseHint != null">, #{aiConfuseHint}</if>
+            <if test="masteryStatus != null">, #{masteryStatus}</if>
+            <if test="nextReviewTime != null">, #{nextReviewTime}</if>
+            <if test="starred != null">, #{starred}</if>
+        )
     </insert>
 
     <update id="updateById" parameterType="com.yanji.zhihui.entity.KaoyanNote">
